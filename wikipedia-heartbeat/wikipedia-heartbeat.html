@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wikipedia's heartbeat</title>
+<meta name="claude:search" content="Every edit to a Wikipedia article, as it happens, drawn as a heartbeat on pink ECG paper with a swinging pen. Text added jumps up, text removed drops down, coloured by language. Click a beat to see the article, drag the paper back through time, follow one language, or turn on the beep. Also: live edit stream, recent changes monitor, real-time Wikipedia visualisation, EKG.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libertinus+Serif:wght@400;600;700&family=Noto+Sans:wght@500;700&display=swap">
+<style>
+:root{--paper:#fcdfd9;--ink:#1d1720;--red:#c2142f;--serif:"Libertinus Serif","Linux Libertine",Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--paper);color:var(--ink);font:500 16px/1.4 "Noto Sans","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;outline-offset:-4px}canvas:active{cursor:grabbing}
+header{position:relative;display:flex;justify-content:space-between;gap:16px 40px;padding:16px 26px 0;pointer-events:none}
+h1{margin:0;font:700 34px/1.05 var(--serif);letter-spacing:-.01em}
+.rate{display:flex;align-items:flex-end;gap:12px;margin:0}
+#bpm{font:700 clamp(76px,9vw,124px)/.8 var(--serif);letter-spacing:-.03em;padding:12px 0 6px;transform-origin:0 80%}
+.rate span:last-child{font:600 22px/1.05 var(--serif);padding-bottom:9px}
+#say{margin:6px 0 0}
+dl{margin:4px 0 0;width:300px;display:grid;grid-template-columns:auto 1fr;gap:3px 16px}dt{color:#5b3d44}dd{margin:0;text-align:right;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#space{flex:1;min-height:0;pointer-events:none}
+.leads{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px;padding:0 26px 6px;pointer-events:none}
+.leads button{pointer-events:auto;height:84px;padding:4px 8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;text-align:start;border:0;border-top:2px solid #1d1720;border-radius:0;background:none;font-size:15px}
+.leads button b{font-weight:700}.leads button:hover{background:#ffffff66}.leads button[aria-pressed=true]{background:#ffffffb3}
+.dock{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding:8px 18px 9px;background:#fff;position:relative}
+.set{display:flex;align-items:center;gap:2px}.set span{margin-right:6px}.last{margin-left:auto}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 14px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.dock button:hover{background:#f3e3e0}.dock button[aria-pressed=true]{background:var(--ink);color:#fff}
+#pause{background:var(--red);color:#fff;font-weight:700;min-width:96px}#pause:hover{background:#9d0f25}
+:focus-visible{outline:3px solid #1f3fc4;outline-offset:2px}
+#tip,#card{position:absolute;left:0;top:0;background:#fff;color:var(--ink)}
+#tip{pointer-events:none;padding:7px 11px;max-width:300px;font-size:15px}#tip b,#card b{display:block;font:700 21px/1.12 var(--serif);overflow-wrap:anywhere}
+#card{width:310px;padding:14px 16px 10px;border-top:5px solid var(--c,#1d1720)}#card p{margin:5px 0 4px}#card div{display:flex;justify-content:space-between;align-items:center}
+#card a{display:inline-flex;align-items:center;min-height:44px;color:#1f3fc4;font-weight:700}#card button{margin-right:-12px}
+dialog{max-width:560px;width:calc(100% - 32px);max-height:calc(100% - 32px);padding:26px 28px 20px;border:0;background:#fff;color:var(--ink);font-size:16px;line-height:1.55}
+dialog::backdrop{background:#1d172099}dialog h2{margin:0 0 10px;font:700 34px/1.05 var(--serif)}dialog p{margin:0 0 11px}dialog button{background:var(--ink);color:#fff}
+.short{display:none}
+@media(max-width:860px){
+ header{padding:12px 16px 0;flex-wrap:wrap}h1{font-size:27px}#bpm{font-size:80px}.rate span:last-child{font-size:20px}dl{display:none}#say{font-size:15px}
+ .leads{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px;padding:0 10px 4px}.leads button{height:66px;padding:3px 4px;font-size:14px}
+ .dock{padding:5px 8px 6px;gap:0 4px;font-size:15px}.dock button{padding:0 10px}.dock .set>span{display:none}.long{display:none}.short{display:inline}
+}
+</style>
+</head>
+<body>
+<main id="main">
+<canvas id="cv" tabindex="0" role="img" aria-label="A heartbeat line where every beat is an edit to a Wikipedia article. Drag to move back in time. Left and right arrow keys step through the beats."></canvas>
+<header id="top"><div><h1>Wikipedia’s heartbeat</h1><p class="rate"><span id="bpm">–</span><span>beats<br>a minute</span></p><p id="say" role="status">Listening for a pulse.</p></div>
+<dl><dt>Edits seen</dt><dd id="n1">0</dd><dt>New articles</dt><dd id="n2">0</dd><dt>Text added</dt><dd id="n3">0</dd><dt>Text removed</dt><dd id="n4">0</dd><dt>Busiest</dt><dd id="n5">–</dd></dl></header>
+<div id="space"></div>
+<div class="leads" id="leads" role="group" aria-label="Follow one language"></div>
+<div id="tip" hidden></div>
+<div id="card" hidden><b id="ct"></b><p id="cd"></p><div><a id="ca" target="_blank" rel="noopener noreferrer">See the change</a><button type="button" id="cx">Close</button></div></div>
+</main>
+<section class="dock" aria-label="Controls">
+<button id="pause" type="button">Pause</button>
+<div class="set" role="group" aria-label="Paper speed" id="spans"><span>Paper shows</span><button type="button" data-s="20" aria-pressed="true">20 s</button><button type="button" data-s="60" aria-pressed="false">1 min</button><button type="button" data-s="180" aria-pressed="false">3 min</button></div>
+<button id="bots" type="button" aria-pressed="true">Robots <span id="botw">included</span></button>
+<div class="set last"><button id="sound" type="button" aria-pressed="false">Beep</button><button id="how" type="button" aria-label="How it works"><span class="long" style="margin:0">How it works</span><span class="short">?</span></button></div>
+</section>
+<dialog id="info" aria-labelledby="ih"><h2 id="ih">What you are looking at</h2>
+<p>Every beat is one change to a Wikipedia article, in any of its 300 or so languages, a moment after it was saved.</p>
+<p><b>Up means text was added, down means text was removed.</b> Taller means more. Each step up the paper is ten times bigger than the one before, so a tall beat is huge next to a short one. Sizes are in bytes, which is about one letter each in English and two or three in many other scripts.</p>
+<p><b>Colour is the language.</b> The small strips show the busiest ones. Press one to follow only that language, and press it again for all of them.</p>
+<p><b>Click a beat</b> to see which article it was, with a link to the change itself. Drag the paper to go back. Some beats come from robots, programs that volunteers run to do small tidying jobs, and you can leave those out.</p>
+<p>It listens to Wikipedia’s own public feed, which carries every kind of change, so it uses a few megabytes a minute. If the feed can't be reached you see a recorded stretch, and the page says so. Who made each edit is never shown.</p>
+<button type="button" id="shut">Close</button></dialog>
+<script>
+{
+const $ = i => document.getElementById(i), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const INK = { en: '#1f3fc4', de: '#a85a00', fr: '#7b2cbf', es: '#c2142f', ja: '#d1006c', ru: '#00796b', it: '#2e7d1e', zh: '#b23a00', pt: '#00708f', ar: '#5d6b00', pl: '#8e1b5a', nl: '#c04c00', fa: '#006e4e', uk: '#0067a8' }, REST = ['#4a4453', '#6a3d2c', '#37546b', '#5b4b00', '#69305f'];
+const colour = l => INK[l] || REST[[...l].reduce((a, c) => a + c.charCodeAt(0), 0) % REST.length];
+let names; try { names = new Intl.DisplayNames(['en'], { type: 'language' }); } catch { } const known = { simple: 'Simple English', 'zh-min-nan': 'Min Nan', 'roa-rup': 'Aromanian', 'be-tarask': 'Belarusian (classic)', als: 'Alemannic', pnb: 'Western Punjabi', 'bat-smg': 'Samogitian', 'fiu-vro': 'Võro', 'map-bms': 'Banyumasan', 'cbk-zam': 'Zamboanga Chavacano', nah: 'Nahuatl', 'zh-classical': 'Classical Chinese', sh: 'Serbo-Croatian', bjn: 'Banjarese', kaa: 'Karakalpak', arz: 'Egyptian Arabic', ary: 'Moroccan Arabic', azb: 'South Azerbaijani', nds: 'Low German', 'nds-nl': 'Dutch Low Saxon', 'zh-yue': 'Cantonese' };
+const lang = l => { if (known[l]) return known[l]; try { const n = names.of(l); return n && n !== l ? n : l; } catch { return l; } };
+const num = n => Math.abs(n).toLocaleString('en-US'), amount = d => !d ? 'No change in length' : `${d > 0 ? 'Added' : 'Removed'} ${num(d)} byte${Math.abs(d) === 1 ? '' : 's'}`;
+
+// ---------- the edits ----------
+let ev = [], T = 0, lag = 0, paused = false, V = 0, span = 20, view = 20, robots = true, solo = '', mode = 'wait', at = 0, unsorted = false; const seen = { n: 0, fresh: 0, up: 0, down: 0 }, busy = new Map(); let top1 = null;
+function add(e) { // e: {t, l, title, d, fresh, bot, rev, old}
+  const last = ev[ev.length - 1]; if (last && e.t < last.t) unsorted = true; ev.push(e); seen.n++; seen.fresh += e.fresh; e.d > 0 ? seen.up += e.d : seen.down -= e.d;
+  const k = e.l + ':' + e.title, c = (busy.get(k) || 0) + 1; busy.set(k, c); if (!top1 || c > top1.c) top1 = { c, title: e.title }; if (busy.size > 9000) busy.clear(); if (ev.length > 9000) ev.splice(0, 2000);
+}
+const wipe = () => { ev = []; seen.n = seen.fresh = seen.up = seen.down = 0; busy.clear(); top1 = null; T = lag = 0; picked = hover = null; };
+// live: ask for the last 75 seconds first, so the paper starts full, then follow along
+let es = null, delay = Infinity, t0 = 0, clock = () => performance.now() / 1000, quiet = 0, idle = 0;
+function connect() {
+  let s; try { s = new EventSource('https://stream.wikimedia.org/v2/stream/recentchange?since=' + new Date(Date.now() - 75000).toISOString()); } catch { return tape(); } es = s; delay = Infinity; const give = setTimeout(() => { if (mode === 'wait') tape(); }, 9000);
+  s.onmessage = m => {
+    if (s !== es) return; let j; try { j = JSON.parse(m.data); } catch { return; } quiet = clock(); const dt = Date.parse(j.meta && j.meta.dt) / 1000; if (!dt) return;
+    if (mode !== 'live') { clearTimeout(give); wipe(); mode = 'live'; T = 75; t0 = clock() - 75; delay = Infinity; }
+    const now = clock(), age = Date.now() / 1000 - dt; if (age < delay - .05) { const by = delay === Infinity ? 0 : delay - age; delay = age; if (by) for (let i = ev.length - 1; i >= 0 && ev[i].dt; i--) ev[i].t -= by; }
+    const host = /^([a-z-]+)\.wikipedia\.org$/.exec(j.server_name || ''); if (!host || host[1] === 'test' || j.namespace !== 0 || (j.type !== 'edit' && j.type !== 'new')) return;
+    const late = age - delay, L = j.length || {}, R = j.revision || {}, old = late > 4 || now - t0 - 75 < 4;
+    const e = { t: now - t0 - Math.max(0, old ? late : 0), l: host[1], title: String(j.title), d: (L.new || 0) - (L.old || 0), fresh: +(j.type === 'new'), bot: +!!j.bot, rev: R.new | 0, old: R.old | 0 }; if (old) e.dt = dt; add(e); if (!old) beep(e);
+  };
+  s.onerror = () => { if (s !== es) return; if (mode === 'wait') { clearTimeout(give); tape(); } if (s.readyState === 2) { es = null; setTimeout(connect, 20000); } };
+}
+let rec = null;
+function tape() { // the recorded stretch
+  if (mode !== 'wait' || rec) return; const s = document.createElement('script'); s.src = 'recording.js'; s.onload = () => { if (mode !== 'wait' || !window.RECORDING) return; rec = { e: window.RECORDING.e, len: window.RECORDING.len, i: 0, turn: 0 }; at = window.RECORDING.at; mode = 'recording'; t0 = clock() - 75; T = 75; feed(true); };
+  s.onerror = () => { rec = null; $('say').textContent = 'Wikipedia can’t be reached right now. Trying again.'; }; document.head.append(s);
+}
+function feed(silent) { for (;;) { const e = rec.e[rec.i], t = e[0] / 1000 + rec.turn * rec.len; if (t > T) return; const o = { t, l: e[1], title: e[2], d: e[3], fresh: e[4], bot: e[5], rev: e[6], old: e[7] }; add(o); if (!silent) beep(o); if (++rec.i >= rec.e.length) { rec.i = 0; rec.turn++; } } }
+document.addEventListener('visibilitychange', () => { clearTimeout(idle); if (document.hidden) idle = setTimeout(() => { if (es) { es.close(); es = null; } }, 120000); else if (!es && mode === 'live') { mode = 'wait'; connect(); } }); // stops using data when nobody is looking
+
+// ---------- drawing ----------
+const cv = $('cv'), g = cv.getContext('2d'), size = d => d ? Math.log10(1 + Math.abs(d)) / 5 : 0, high = e => { const a = clamp(size(e.d), .07, 1.06); return e.d < 0 ? -a : a; }; // each tenfold is one step
+let W = 0, H = 0, A = { x: 0, pen: 0, y: 0, a: 0 }, picked = null, hover = null, mouse = null, spots = [], strips = [];
+const shown = e => (robots || !e.bot) && (!solo || e.l === solo);
+function first(t) { let a = 0, b = ev.length; while (a < b) { const m = (a + b) >> 1; ev[m].t < t ? a = m + 1 : b = m; } return a; }
+// one strip of trace between x0 and the pen, beats k pixels wide
+function trace(x0, pen, y, amp, k, line, keep, now, sec, mark) {
+  const pps = (pen - x0) / sec, X = t => pen - (now - t) * pps, soft = Math.max(2, k * 5), list = []; for (let i = first(now - sec - .5); i < ev.length && ev[i].t <= now + .3; i++) if (keep(ev[i])) list.push(ev[i]);
+  g.save(); g.beginPath(); g.rect(x0, y - amp * 1.4, pen - x0, amp * 2.8); g.clip(); g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = line; g.strokeStyle = '#1d1720'; g.beginPath(); let px = x0, py = y; g.moveTo(px, py);
+  const beats = []; for (const e of list) { const x = X(e.t), a = high(e) * amp, from = x - k * 1.6, to = x + k * 2.6; if (from > px) { const gap = from - px; if (gap > soft * 2.2 && beats.length) { const p = beats[beats.length - 1].a; g.lineTo(px + soft * .5, y); g.quadraticCurveTo(px + soft, y - p * .16, px + soft * 1.5, y); } g.lineTo(from, y); } g.stroke(); g.beginPath(); px = Math.max(px, to); g.moveTo(px, y); beats.push({ e, x, a }); }
+  if (px < pen) g.lineTo(pen, y); g.stroke();
+  for (const b of beats) { const { x, a, e } = b, on = e === picked || e === hover; g.strokeStyle = colour(e.l); g.lineWidth = line + (on ? 3 : mark ? .6 : 0); g.beginPath(); g.moveTo(x - k * 1.6, y); g.lineTo(x - k, y + a * .1); g.lineTo(x, y - a); g.lineTo(x + k * 1.1, y + a * .24); g.lineTo(x + k * 2.6, y); g.stroke(); }
+  g.restore(); return beats;
+}
+const penAt = (now, amp, k, pps, keep) => { let v = 0; for (let i = ev.length - 1; i >= 0 && ev[i].t > now - .6; i--) { const e = ev[i]; if (!keep(e)) continue; const u = (now - e.t) * pps / k, a = high(e) * amp, q = u < -1.6 || u > 2.6 ? 0 : u < -1 ? -a * .1 * (u + 1.6) / .6 : u < 0 ? -a * .1 + a * 1.1 * (u + 1) : u < 1.1 ? a - a * 1.24 * u / 1.1 : -a * .24 * (2.6 - u) / 1.5; if (Math.abs(q) > Math.abs(v)) v = q; } return v; };
+function paper(off) { // small squares every fifth of a big one
+  const s = W < 700 ? 40 : 50; for (const [st, c, w] of [[s / 5, '#f6c3bb', 1], [s, '#eb9b93', 1.4]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let x = W - (off % st); x > 0; x -= st) { g.moveTo(x, 0); g.lineTo(x, H); } for (let y = A.y % st; y < H; y += st) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke(); }
+}
+let last = 0, beatT = -9, leadsAt = -99, wordsAt = -9;
+function frame() {
+  const now = clock(), dt = last ? Math.min(now - last, 5) : 0; last = now; if (mode === 'live' || mode === 'recording') T = now - t0; if (mode === 'recording') feed(document.hidden || dt > 1); if (paused) lag += dt; if (unsorted) { ev.sort((a, b) => a.t - b.t); unsorted = false; }
+  const oldest = ev.length ? Math.max(ev[0].t, T - 900) : T; lag = clamp(lag, 0, Math.max(0, T - oldest - 3)); V = T - lag - .06; view += (span - view) * (1 - Math.exp(-dt * 6));
+  const d = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight; if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); } g.setTransform(d, 0, 0, d, 0, 0);
+  const small = W < 700, box = $('space').getBoundingClientRect(), mb = cv.getBoundingClientRect(), y0 = box.top - mb.top, h = box.height; A = { x: 0, pen: W - (small ? 62 : 150), y: y0 + h * .56, a: h * .5 }; const down = Math.min(A.a, h * .4), pps = A.pen / view, k = clamp(pps * .052, 1.1, 4.4);
+  g.fillStyle = '#fcdfd9'; g.fillRect(0, 0, W, H); paper(calm ? 0 : V * pps);
+  // how much text each height means
+  g.font = `700 ${small ? 13 : 14}px "Noto Sans",sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'right'; for (const n of [10, 100, 1000, 10000, 100000]) for (const s of [1, -1]) { const q = Math.log10(n) / 5 * A.a; if ((s < 0 && q > down) || A.y - s * q > y0 + h - 30) continue; if (h < 260 && n !== 100 && n !== 10000) continue; const y = A.y - s * q; g.strokeStyle = '#1d172030'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); const t = (s > 0 ? '+' : '−') + (small && n > 999 ? n / 1000 + 'k' : num(n)); g.fillStyle = '#7a3a40'; g.fillText(t, W - 10, y - 9); }
+  // seconds along the bottom of the strip
+  g.textAlign = 'center'; const st = [1, 2, 5, 10, 30].find(s => s * pps > 66) || 60, by = y0 + h - 12; for (let t = Math.ceil((V - view) / st) * st; t < V; t += st) { const x = A.pen - (V - t) * pps, s = Math.round(T - t); if (x < 26 || x > A.pen - 30) continue; g.fillStyle = '#7a3a40'; g.fillText(clockAt(t), x, by); }
+  g.save(); g.beginPath(); g.rect(0, y0 - 40, W, h + 40); g.clip(); const beats = trace(0, A.pen, A.y, A.a, k, small ? 2.4 : 3.2, shown, V, view, true); g.restore(); spots = beats; tags(beats, small, y0);
+  // the pen
+  const v = penAt(V, A.a, k, pps, shown), px = A.pen, py = A.y - v, bx = W + 30, bz = A.y + 30; g.strokeStyle = '#1d1720'; g.lineCap = 'round'; g.lineWidth = small ? 5 : 7; g.beginPath(); g.moveTo(bx, bz); g.lineTo(px + (small ? 9 : 14), py + 1); g.stroke(); g.strokeStyle = '#c2142f'; g.lineWidth = small ? 3 : 4; g.beginPath(); g.moveTo(px + (small ? 9 : 14), py + 1); g.lineTo(px, py); g.stroke(); g.fillStyle = '#1d1720'; g.beginPath(); g.arc(px, py, small ? 3 : 4, 0, 7); g.fill();
+  // the small strips
+  if (now - leadsAt > (leadsAt < 0 || strips.length < 6 ? 1 : T < 100 ? 4 : 15)) { leadsAt = now; leads(); } const per = Math.max(view, 40); for (const s of strips) { const r = s.b.getBoundingClientRect(), x = r.left - mb.left, y = r.top - mb.top, on = e => e.l === s.l && (robots || !e.bot); g.save(); g.translate(x, 0); trace(0, r.width, y + r.height * .66, r.height * .42, 1.7, 1.8, on, V, per); g.restore(); }
+  if (now - wordsAt > .25) { wordsAt = now; words(); } point();
+  if (!calm) { const e = ev[ev.length - 1], q = clamp(1 - (T - (e ? e.t : -9)) / .16, 0, 1); $('bpm').style.transform = `scale(${1 + q * .025})`; }
+}
+const clockAt = t => new Date(mode === 'recording' ? at + (t % rec.len) * 1000 : Date.now() - (T - t) * 1000).toLocaleTimeString('en-GB');
+function tags(beats, small, y0) { // name the biggest beats, where there is room
+  const put = [], lim = small ? 22 : 34; g.textBaseline = 'middle'; g.textAlign = 'left'; const want = beats.filter(b => Math.abs(b.e.d) >= (view > 40 ? 3000 : view > 20 ? 900 : 250) || b.e.fresh).sort((a, b) => Math.abs(b.e.d) - Math.abs(a.e.d)).slice(0, 14);
+  for (const b of want) { if (A.pen - b.x < 14) continue; const t = b.e.title.length > lim ? b.e.title.slice(0, lim - 1) + '…' : b.e.title, s = `\u2068${t}\u2069${b.e.fresh ? '  (new)' : ''}`; g.font = `700 ${small ? 16 : 19}px "Libertinus Serif",Georgia,serif`; const w = g.measureText(s).width + 14; let x = b.x + 8, y = clamp(A.y - b.a, y0 + 12, 9999); if (x + w > A.pen - 6) x = b.x - w - 8; if (x < 4) continue; const r = [x, y - 13, x + w, y + 13]; if (put.some(p => r[0] < p[2] + 6 && r[2] > p[0] - 6 && r[1] < p[3] + 3 && r[3] > p[1] - 3)) continue; if (beats.some(o => o !== b && o.x > r[0] - 3 && o.x < r[2] + 3 && Math.sign(o.a) === Math.sign(b.a) && Math.abs(o.a) > Math.abs(A.y - y) - 12)) continue; put.push(r); g.fillStyle = '#fffffff0'; g.fillRect(r[0], r[1], w, 26); g.fillStyle = colour(b.e.l); g.fillText(s, x + 7, y + 1); }
+}
+function leads() {
+  const c = new Map(); for (let i = first(T - 180); i < ev.length; i++) if (robots || !ev[i].bot) c.set(ev[i].l, (c.get(ev[i].l) || 0) + 1); const best = [...c].sort((a, b) => b[1] - a[1]).slice(0, 6).map(q => q[0]); if (solo && !best.includes(solo)) best[5] = solo;
+  if (best.join() === strips.map(s => s.l).join()) return; const keep = document.activeElement && document.activeElement.dataset.l; $('leads').innerHTML = ''; strips = best.map(l => { const b = document.createElement('button'), n = document.createElement('b'), r = document.createElement('span'); b.type = 'button'; b.dataset.l = l; n.textContent = lang(l); n.style.color = colour(l); b.append(n, r); b.setAttribute('aria-pressed', solo === l); b.onclick = () => { solo = solo === l ? '' : l; picked = hover = null; $('card').hidden = true; for (const s of strips) s.b.setAttribute('aria-pressed', solo === s.l); words(); }; $('leads').append(b); if (keep === l) b.focus(); return { l, b, r }; });
+}
+const put = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; }, kb = n => n < 1000 ? n + ' bytes' : n < 1e6 ? (n / 1000).toFixed(n < 1e4 ? 1 : 0) + ' KB' : (n / 1e6).toFixed(1) + ' MB';
+function rate(keep) { const s = Math.min(60, Math.max(4, V - (ev[0] ? ev[0].t : V))); let n = 0; for (let i = first(V - s); i < ev.length && ev[i].t <= V; i++) n += keep(ev[i]); return Math.round(n * 60 / s); }
+function words() {
+  if (mode === 'wait') return; put('bpm', String(rate(shown))); const src = mode === 'live' ? (clock() - quiet > 12 ? 'The feed has gone quiet, waiting for it.' : 'Live from Wikipedia.') : `Recorded on ${new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' })}. There is no live feed here.`;
+  put('say', `${src} ${lag > .5 ? `You are ${lag < 60 ? Math.round(lag) + (Math.round(lag) === 1 ? ' second' : ' seconds') : (lag / 60).toFixed(1) + ' minutes'} back.` : solo ? `Showing ${lang(solo)} only.` : 'Every beat is a change to an article.'}`);
+  for (const s of strips) { const t = rate(e => e.l === s.l && (robots || !e.bot)) + ' a minute'; if (s.r.textContent !== t) s.r.textContent = t; }
+  put('n1', num(seen.n)); put('n2', num(seen.fresh)); put('n3', kb(seen.up)); put('n4', kb(seen.down)); put('n5', top1 && top1.c > 1 ? `${top1.c} edits: ${top1.title}` : '–'); $('n5').title = top1 ? top1.title : ''; $('pause').textContent = paused ? 'Play' : lag > .5 ? 'Go live' : 'Pause';
+}
+// ---------- picking a beat ----------
+const near = (x, y) => { if (y < A.y - A.a * 1.15 || y > A.y + A.a * .85) return null; let b = null, s = 14; for (const p of spots) { const q = Math.abs(p.x - x) - Math.abs(p.a) / A.a * 3; if (q < s) { s = q; b = p; } } return b; }, tip = $('tip');
+function point() {
+  const p = mouse && !moved ? near(...mouse) : null; hover = p && p.e; cv.style.cursor = p ? 'pointer' : ''; if (!p || !$('card').hidden) { tip.hidden = true; } else { tip.hidden = false; const e = p.e; if (tip.e !== e) { tip.e = e; tip.innerHTML = '<b></b><span></span>'; tip.firstChild.textContent = e.title; tip.firstChild.style.color = colour(e.l); tip.lastChild.textContent = `${lang(e.l)}. ${e.fresh ? 'New article, ' + num(e.d) + ' bytes' : amount(e.d)}.`; } const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.transform = `translate(${clamp(p.x + 14 + w > W ? p.x - w - 14 : p.x + 14, 6, W - w - 6)}px,${clamp(A.y - p.a - h - 8, 6, H - h - 6)}px)`; }
+  if (picked && !$('card').hidden) { const s = spots.find(q => q.e === picked); if (s) { const c = $('card').getBoundingClientRect(), m = cv.getBoundingClientRect(); g.strokeStyle = colour(picked.l); g.lineWidth = 2; g.beginPath(); g.moveTo(s.x, A.y - s.a); g.lineTo(clamp(s.x, c.left - m.left, c.right - m.left), clamp(A.y - s.a, c.top - m.top, c.bottom - m.top)); g.stroke(); } }
+}
+function pick(e, x) {
+  picked = e; const c = $('card'); if (!e) { c.hidden = true; return; } c.style.setProperty('--c', colour(e.l)); $('ct').textContent = e.title; $('cd').textContent = `${lang(e.l)} Wikipedia, ${clockAt(e.t)}. ${e.fresh ? 'A brand new article, ' + num(e.d) + ' bytes long' : amount(e.d)}.${e.bot ? ' Done by a robot.' : ''}`; $('ca').href = `https://${e.l}.wikipedia.org/w/index.php?` + (e.old ? `diff=${e.rev}&oldid=${e.old}` : `oldid=${e.rev}`); $('ca').textContent = e.old ? 'See the change' : 'See the article';
+  c.hidden = false; const h = c.offsetHeight, w = c.offsetWidth; c.style.transform = `translate(${clamp((x ?? W / 2) - w / 2, 8, W - w - 8)}px,${clamp(high(e) > 0 ? A.y + 26 : A.y - h - 40, 8, H - h - 8)}px)`;
+}
+let grab = null, moved = false; cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); grab = [e.offsetX, lag]; moved = false; mouse = [e.offsetX, e.offsetY]; };
+cv.onpointermove = e => { mouse = [e.offsetX, e.offsetY]; if (!grab) return; const dx = e.offsetX - grab[0]; if (moved || Math.abs(dx) > 5) { moved = true; lag = Math.max(0, grab[1] + dx * view / A.pen); if (lag < .3) lag = 0; } };
+cv.onpointerup = e => { if (grab && !moved) { const p = near(e.offsetX, e.offsetY); pick(p && p.e, p && p.x); } grab = null; moved = false; if (e.pointerType === 'touch') mouse = null; }; cv.onpointercancel = () => { grab = null; moved = false; mouse = null; }; cv.onpointerleave = () => { if (!grab) mouse = null; };
+cv.addEventListener('wheel', e => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : -e.deltaY; e.preventDefault(); lag = Math.max(0, lag + d * view / A.pen); }, { passive: false });
+cv.onkeydown = e => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s) { e.preventDefault(); const l = ev.filter(q => shown(q) && q.t <= V); let i = picked ? l.indexOf(picked) + s : l.length - 1; i = clamp(i, 0, l.length - 1); if (!l[i]) return; if (!paused) { paused = true; } const t = l[i].t; if (V - t > view * .85) lag += V - t - view * .5; pick(l[i], A.pen - (V - t) * A.pen / view); words(); } else if (e.key === 'Escape') pick(null); };
+$('cx').onclick = () => { pick(null); cv.focus({ preventScroll: true }); };
+// ---------- controls ----------
+$('pause').onclick = () => { if (paused) { paused = false; if (lag < 1) lag = 0; } else if (lag > .5) lag = 0; else paused = true; words(); };
+$('spans').onclick = e => { const v = +e.target.dataset.s; if (!v) return; span = v; for (const b of $('spans').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.s === v); };
+$('bots').onclick = () => { robots = !robots; $('bots').setAttribute('aria-pressed', robots); $('botw').textContent = robots ? 'included' : 'left out'; leadsAt = -99; words(); };
+$('how').onclick = () => { $('info').showModal(); $('info').scrollTop = 0; }; $('shut').onclick = () => $('info').close(); $('info').onclick = e => { if (e.target === $('info')) $('info').close(); };
+// ---------- the beep ----------
+let ac = null, out = null, on = false, lastBeep = 0;
+$('sound').onclick = () => { on = !on; if (on && !ac) { ac = new AudioContext(); out = ac.createGain(); out.gain.value = .35; out.connect(ac.destination); } if (ac) on ? ac.resume() : ac.suspend(); $('sound').setAttribute('aria-pressed', on); };
+function beep(e) { if (!on || !ac || !shown(e) || lag > .5 || document.hidden) return; const n = ac.currentTime; if (n - lastBeep < .045) return; lastBeep = n; const s = clamp(size(e.d), .05, 1), o = ac.createOscillator(), v = ac.createGain(), l = .06 + s * s * .5; o.type = 'sine'; o.frequency.value = e.d < 0 ? 520 - s * 220 : 700 + s * 500; v.gain.setValueAtTime(0, n); v.gain.linearRampToValueAtTime(.12 + s * .6, n + .006); v.gain.setValueAtTime(.12 + s * .6, n + l * .6); v.gain.linearRampToValueAtTime(0, n + l); o.connect(v).connect(out); o.start(n); o.stop(n + l + .02); }
+
+connect(); const loop = () => { frame(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+window.heart = { frame, pick, S: () => ({ mode, T, V, lag, paused, n: ev.length, delay, solo, view, beats: spots.length, A }), get ev() { return ev; }, get spots() { return spots; }, get es() { return es; } }; // handy from the console
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bitcoin canyon</title>
+<meta name="claude:search" content="The live Bitcoin market drawn as a moving 3D canyon under an orange sky. Waiting buy orders form the teal wall, sell orders form the crimson wall, and the price runs between them as a river that stretches back through time. Trades drop onto the river as they happen. Orbit it, fly along it, rewind, point at the rock to read it. For watching only. Also: order book, market depth chart, 3D depth map, Bitcoin price visualisation.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Sofia+Sans:wght@500;600;700&display=swap">
+<style>
+:root{--ink:#2b0d1c;--sky:#f7931a;--cream:#fff1d6;--buy:#17697a;--sell:#b3304f;--big:"Big Shoulders Display","Arial Narrow",Impact,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--ink);color:var(--ink);font:600 16px/1.35 "Sofia Sans","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--sky)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#gl{touch-action:none;cursor:grab;outline-offset:-4px}#gl:active{cursor:grabbing}
+#over,.head,.sides,#tip{pointer-events:none}
+.head{position:absolute;left:24px;top:16px;max-width:min(520px,calc(100% - 48px))}
+h1{margin:0;font:800 32px/1 var(--big)}
+#price{font:800 clamp(58px,8.2vw,112px)/.88 var(--big);margin:6px 0 8px -2px;letter-spacing:-.01em}
+#price small{font-size:.5em;letter-spacing:0}
+#say{margin:0;max-width:34em}
+.sides{position:absolute;right:24px;top:20px;width:290px}
+.sides p{margin:0 0 6px;display:flex;justify-content:space-between;gap:12px}
+.bar{display:flex;height:14px;background:var(--sell)}.bar i{background:var(--buy);width:50%}
+.sides .big{display:block;margin:12px 0 0}
+#tip{position:absolute;left:0;top:0;width:238px;padding:10px 12px;background:var(--ink);color:var(--cream);font-size:15px}
+#tip b{display:block;font:800 25px/1.05 var(--big)}
+.dock{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;padding:8px 18px 10px;background:var(--ink);color:var(--cream)}
+.set{display:flex;align-items:center;gap:2px}.set span{margin-right:6px;font-weight:500}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 13px;border-radius:3px;cursor:pointer;white-space:nowrap}
+button:hover{background:#ffffff1f}button[aria-pressed=true]{background:var(--cream);color:var(--ink)}
+#pause{background:var(--sky);color:var(--ink);min-width:84px;font-weight:700}#pause:hover{background:#ffab45}
+.time{flex:1 1 260px;display:flex;align-items:center;gap:12px}
+#back{white-space:nowrap;min-width:104px;font-weight:500}
+input[type=range]{flex:1;appearance:none;-webkit-appearance:none;height:44px;margin:0;background:none;cursor:pointer}
+input::-webkit-slider-runnable-track{height:6px;background:linear-gradient(var(--sky),var(--sky)) 0/var(--f,100%) 100% no-repeat,#ffffff33}
+input::-moz-range-track{height:6px;background:#ffffff33}input::-moz-range-progress{height:6px;background:var(--sky)}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:26px;margin-top:-10px;background:var(--cream);border:0;border-radius:2px}
+input::-moz-range-thumb{width:14px;height:26px;background:var(--cream);border:0;border-radius:2px}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+dialog{max-width:560px;width:calc(100% - 32px);max-height:calc(100% - 32px);padding:26px 28px 22px;border:0;background:var(--cream);color:var(--ink);font-weight:500;font-size:17px;line-height:1.5}
+dialog::backdrop{background:#2b0d1cb0}
+dialog h2{margin:0 0 12px;font:800 38px/1 var(--big)}dialog p{margin:0 0 12px}dialog button{background:var(--ink);color:var(--cream)}dialog button:hover{background:#54203a}
+#how b{font-weight:inherit}@media(min-width:861px){.short{display:none}}
+#fail{position:absolute;inset:auto 24px 24px;font-size:18px}
+@media(max-width:860px){
+ .head{left:16px;top:12px;max-width:calc(100% - 32px)}h1{font-size:25px}#price{margin:4px 0 6px}#say{font-size:15px}
+ .sides{top:auto;bottom:10px;right:16px;left:16px;width:auto;color:var(--cream)}.sides p{margin-bottom:4px;font-size:15px}.sides .big{display:none}
+ .dock{padding:4px 8px 6px;gap:0 6px;justify-content:space-between;font-size:15px}.set button{padding:0 8px}.long{display:none}#views,.set:last-child{order:-1}.time{order:-2!important}.set span{display:none}.time{flex-basis:100%;order:-1}#back{min-width:92px}
+}
+</style>
+</head>
+<body>
+<main>
+<canvas id="gl" tabindex="0" role="img" aria-label="The waiting Bitcoin orders as a 3D canyon with the price as a river. Drag or use the arrow keys to look around, plus and minus to move closer or further."></canvas>
+<canvas id="over" aria-hidden="true"></canvas>
+<div class="head"><h1>Bitcoin canyon</h1><div id="price">&nbsp;</div><p id="say" role="status">Connecting to the market.</p></div>
+<div class="sides" id="sides" hidden><p><span id="nb"></span><span id="ns"></span></p><div class="bar"><i id="bal"></i></div><p class="big" id="bigt"></p></div>
+<div id="tip" hidden></div>
+<div id="fail" hidden></div>
+</main>
+<section class="dock" aria-label="Controls">
+<div class="time"><button id="pause" type="button">Pause</button><input id="scrub" type="range" min="0" max="1000" value="1000" aria-label="Move back through what you have seen"><span id="back">Now</span></div>
+<div class="set" role="group" aria-label="View" id="views"><button type="button" data-v="front" aria-pressed="true">Front</button><button type="button" data-v="fly" aria-pressed="false">Fly the river</button><button type="button" data-v="above" aria-pressed="false">From above</button></div>
+<div class="set" role="group" aria-label="Price range each side" id="widths"><span>Each side</span><button type="button" data-w="35" aria-pressed="false">$35</button><button type="button" data-w="70" aria-pressed="false">$70</button><button type="button" data-w="140" aria-pressed="true">$140</button></div>
+<div class="set" role="group" aria-label="How far back" id="spans"><button type="button" data-s="60" aria-pressed="false">1 min</button><button type="button" data-s="180" aria-pressed="true">3 min</button><button type="button" data-s="600" aria-pressed="false">10 min</button></div>
+<div class="set"><button id="sound" type="button" aria-pressed="false">Sound</button><button id="how" type="button" aria-label="How it works"><b class="long">How it works</b><b class="short">?</b></button></div>
+</section>
+<dialog id="info" aria-labelledby="ih"><h2 id="ih">How to read the canyon</h2>
+<p>People who want to buy or sell Bitcoin leave orders waiting at the price they'd accept. This is a graph of all of them on one large exchange, Coinbase.</p>
+<p><b>Left to right is price.</b> The teal side is everyone waiting to buy, below today's price. The crimson side is everyone waiting to sell, above it.</p>
+<p><b>Height is how many bitcoin are in the way.</b> Each stripe of rock is the same amount, so a tall cliff means one huge order sitting at that price. To move the price that far, somebody has to buy or sell the whole hill.</p>
+<p><b>The river is the price</b>, and it is widest where few orders are waiting. The front edge is this moment. Further away is further back in time.</p>
+<p><b>Falling beads are real trades.</b> Teal ones were somebody buying, crimson ones somebody selling, and bigger beads are bigger trades. The largest shake the ground.</p>
+<p>The live version needs the internet. Without it you see a recorded stretch, and the page says so. Nothing here can be bought or sold, and it isn't advice.</p>
+<button type="button" id="shut">Close</button></dialog>
+<script>
+{
+const $ = i => document.getElementById(i), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const money = (v, d = 0) => '$' + v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const btc = v => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1).replace('.0', '') : v >= .1 ? v.toFixed(2) : v.toFixed(4)) + ' BTC';
+
+// ---------- the order book, in $1 steps ----------
+const MAXP = 1 << 21, W = 704, ROWS = 4096, DT = .25; // rows of history, four a second: about 17 minutes
+const book = [new Float64Array(MAXP), new Float64Array(MAXP)]; let orders = [new Map(), new Map()];
+let bid = 0, ask = 0, REF = 0, ready = false;
+const cum = new Float32Array(W * ROWS), base = new Float32Array(ROWS), mids = new Float32Array(ROWS); // mids and bases are relative to REF
+const cur = new Float32Array(W), want = new Float32Array(W); let curBase = 0, head = -1, T = 0; // T: seconds since the first row
+const trades = []; let big = null;
+const setOrder = (s, p, q) => { const m = orders[s], o = m.get(p) || 0; q = +q; q ? m.set(p, q) : m.delete(p); const b = Math.floor(+p); if (b < MAXP) book[s][b] += q - o; };
+function wanted() { // add up the orders outwards from the price, both ways
+  let b = Math.floor(bid), a = Math.floor(ask); const lo = curBase + REF; want.fill(0);
+  for (let i = b + 25; i > b; i--) if (book[0][i] > 1e-6 && i < a) { b = i; break; }
+  for (let s = 0, i = b; i >= lo; i--) { s += Math.max(0, book[0][i]); if (i !== a && i - lo < W) want[i - lo] = s; }
+  for (let s = 0, i = a; i < lo + W; i++) { s += Math.max(0, book[1][i]); if (i !== b && i >= lo) want[i - lo] = s; }
+}
+function rebase(force) {
+  const nb = Math.floor((bid + ask) / 2) - REF - (W >> 1), d = nb - curBase; if (!force && Math.abs(d) < 24) return;
+  if (force || Math.abs(d) > W / 2) { curBase = nb; wanted(); cur.set(want); return; }
+  const old = cur.slice(); for (let i = 0; i < W; i++) cur[i] = old[clamp(i + d, 0, W - 1)]; curBase = nb;
+}
+const dirty = new Set();
+function putRow(r) { const k = r % ROWS; cum.set(cur, k * W); base[k] = curBase; mids[k] = (bid + ask) / 2 - REF; dirty.add(k); }
+function advance(dt) { // move time on, keeping a row every quarter second
+  if (!ready || dt <= 0) return; dt = Math.min(dt, 600);
+  rebase(); wanted(); const k = 1 - Math.exp(-dt / .22); for (let i = 0; i < W; i++) cur[i] += (want[i] - cur[i]) * k;
+  T += dt; const h = Math.floor(T / DT); while (head < h) { head++; putRow(head); } putRow(head + 1);
+}
+function begin() { ready = true; REF = Math.floor((bid + ask) / 2); T = 0; head = -1; trades.length = 0; big = null; curBase = -(W >> 1); rebase(true); lag = 0; Tw = 14; ys = 0; layer = 0; }
+function trade(price, size, buy, id) {
+  const l = trades[trades.length - 1]; if (l && id && l.id === id && T - l.t < .3) { l.size += size; l.price = price; if (size > .0005) weigh(l); return; }
+  const t = { price, size, buy, id, t: T, hit: false }; trades.push(t); if (trades.length > 6000) trades.splice(0, 1000); weigh(t); if (!lag && !paused) ping(t);
+}
+function weigh(t) { if (t.size < .15) return; if (!big || t.size > big.size || T - big.t > 90) big = t; if (!t.hit && t.size > .3 && !calm) { t.hit = true; shocks.unshift({ p: t.price - REF, t: t.t, a: clamp(Math.sqrt(t.size) * .018, 0, .06) }); shocks.length = Math.min(shocks.length, 4); } }
+
+// ---------- where the numbers come from ----------
+let mode = 'wait', ws = null, tries = 0, rec = null, lastMsg = 0;
+function connect() {
+  let w; try { w = new WebSocket('wss://ws-feed.exchange.coinbase.com'); } catch (e) { return lost(); } ws = w; let got = false;
+  const t = setTimeout(() => { if (!got) w.close(); }, 9000);
+  w.onopen = () => w.send(JSON.stringify({ type: 'subscribe', product_ids: ['BTC-USD'], channels: ['level2_batch', 'matches', 'ticker'] }));
+  w.onmessage = m => {
+    if (w !== ws) return; const j = JSON.parse(m.data); lastMsg = performance.now();
+    if (j.type === 'snapshot') {
+      got = true; clearTimeout(t); tries = 0; const again = mode === 'live' || mode === 'gap'; orders = [new Map(), new Map()]; book[0].fill(0); book[1].fill(0);
+      for (const [p, q] of j.bids) setOrder(0, p, q); for (const [p, q] of j.asks) setOrder(1, p, q); bid = +j.bids[0][0]; ask = +j.asks[0][0]; mode = 'live'; if (!again) begin();
+    } else if (mode !== 'live') return;
+    else if (j.type === 'l2update') for (const [s, p, q] of j.changes) setOrder(s === 'buy' ? 0 : 1, p, q);
+    else if (j.type === 'ticker') { bid = +j.best_bid; ask = +j.best_ask; }
+    else if (j.type === 'match') trade(+j.price, +j.size, j.side === 'sell', j.taker_order_id); // the side given is the waiting order's, so a "sell" was hit by a buyer
+    if (document.hidden) tock();
+  };
+  w.onclose = w.onerror = () => { if (w !== ws) return; ws = null; clearTimeout(t); lost(); };
+}
+function lost() { if (mode === 'live') mode = 'gap'; else if (mode === 'wait') replay(); tries++; setTimeout(connect, Math.min(60000, 1500 * 2 ** Math.min(tries, 6))); }
+function replay() {
+  const s = document.createElement('script'); s.src = 'recording.js'; s.onload = () => {
+    if (mode !== 'wait' || !window.RECORDING) return; const R = window.RECORDING, raw = atob(R.book), by = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) by[i] = raw.charCodeAt(i);
+    rec = { ...R, w: new Uint16Array(by.buffer), i: 0, row: 0, k: 0, clock: 0 }; mode = 'recording'; rewindTape();
+  }; s.onerror = () => { if (mode === 'wait') $('say').textContent = 'No connection to the market right now. Trying again.'; }; document.head.append(s);
+}
+function rewindTape() { rec.i = rec.row = rec.k = rec.clock = 0; book[0].fill(0); book[1].fill(0); tapeRow(); begin(); for (let i = 0; i < 480; i++) { play(DT); advance(DT); } shocks.length = 0; } // starts with two minutes already on the ground
+function tapeRow() { const w = rec.w; for (let s = 0; s < 2; s++) { let n = w[rec.i++]; while (n--) { const b = w[rec.i++]; book[s][rec.ref + b] = w[rec.i++] * rec.q; } } [bid, ask] = rec.quote[rec.row++].map(v => v / 100); }
+function play(dt) { rec.clock += dt; while (rec.row < rec.rows && rec.row * DT <= rec.clock) tapeRow(); while (rec.k < rec.tr.length && rec.tr[rec.k][0] / 1000 <= rec.clock) { const t = rec.tr[rec.k++]; trade(t[1], t[2], !!t[3], t[4]); } if (rec.row >= rec.rows) rewindTape(); }
+
+// ---------- drawing ----------
+const cv = $('gl'), ov = $('over'), x2 = ov.getContext('2d'), gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+const fail = m => { cv.style.display = ov.style.display = 'none'; $('fail').hidden = false; $('fail').textContent = m; };
+const XH = 3.4, ZL = 6.4, NX = 340, NZ = 280; // the ground: half its width, its length, and its mesh
+const cam = { yaw: 0, pitch: .4, dist: 3.5, ty: .5, tz: -.8 }, goal = { yaw: 0, pitch: .4, dist: 3.5, tz: -.8 }; let fly = 0, P0 = 0, dpx = 140 / 1.45, half = 140, Tw = 14, span = 180, ys = 0, layer = 0, lag = 0, paused = false, V = 0, shocks = [], VP = null, eye = [0, 0, 0], shake = 0;
+const COMMON = `#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D C,M;uniform float uNow,uT,uHead,uDpx,uSpz,uP0,uYs,uLvl;uniform vec4 uSh[4];
+float row(float r,float p){float k=mod(r,${ROWS}.);vec2 m=texelFetch(M,ivec2(int(k),0),0).rg;float x=clamp(p-m.x-.5,0.,${W - 2}.);int i=int(floor(x));return mix(texelFetch(C,ivec2(i,int(k)),0).r,texelFetch(C,ivec2(i+1,int(k)),0).r,x-float(i));}
+float land(float p,float t){if(t<=0.||t<uT-${(ROWS - 8) * DT}.)return 0.;float f=t/${DT},r=min(floor(f),uHead);return mix(row(r,p),row(r+1.,p),clamp(f-r,0.,1.))*smoothstep(0.,1.2,t);}
+float mid(float t){float f=max(t,0.)/${DT},r=min(floor(f),uHead);return mix(texelFetch(M,ivec2(int(mod(r,${ROWS}.)),0),0).g,texelFetch(M,ivec2(int(mod(r+1.,${ROWS}.)),0),0).g,clamp(f-r,0.,1.));}
+float hop(vec2 q){float y=0.;for(int i=0;i<4;i++){float a=uNow-uSh[i].y;if(uSh[i].z<=0.||a<.3||a>3.3)continue;a-=.3;float d=distance(q,vec2((uSh[i].x-uP0)/uDpx,-a/uSpz)),w=(d-a*1.5)*9.;y+=uSh[i].z*exp(-w*w*.25)*cos(w)*exp(-a*1.1);}return y;}
+vec3 sky(vec2 u){vec3 a=vec3(1.,.80,.44),b=vec3(.969,.576,.102),c=vec3(.93,.47,.10);return u.y<.62?mix(a,b,smoothstep(.40,.62,u.y)):mix(b,c,smoothstep(.62,1.,u.y));}
+`;
+const VS = COMMON + `layout(location=0)in vec4 a;uniform mat4 VP;uniform float uStep,uDt;out vec3 w;out float h,side,sh,ao,face;out vec3 n;
+float H(vec2 q){return land(uP0+q.x*uDpx,uNow+q.y*uSpz)*uYs;}
+void main(){float p=clamp(floor(uP0/uStep)*uStep+a.x*uStep,uP0-${XH}*uDpx,uP0+${XH}*uDpx),t=a.y<.5?uNow:floor(uNow/uDt)*uDt-(a.y-1.)*uDt;
+vec2 q=vec2((p-uP0)/uDpx,(t-uNow)/uSpz);h=land(p,t);float y=max(h,uLvl)*uYs;face=a.w;side=p-mid(t);
+float ex=max(.018,1.2/uDpx),ez=max(.018,.3/uSpz);float l=H(q-vec2(ex,0)),r=H(q+vec2(ex,0)),b=H(q-vec2(0,ez)),f=q.y>-ez?H(q):H(q+vec2(0,ez));n=normalize(vec3((l-r)/(2.*ex),1.,(b-f)/(2.*ez)));
+sh=1.;ao=1.;if(a.w<.5){vec3 s=normalize(vec3(-.62,.40,-.55));float m=1.;for(int i=1;i<13;i++){float d=.028*float(i)*(1.+.12*float(i));vec3 c=vec3(q.x,y,q.y)+s*d;m=min(m,1.-smoothstep(-.02,.05,H(c.xz)-c.y));}sh=m;
+float g=(H(q+vec2(.16,0))+H(q-vec2(.16,0))+H(q+vec2(.07,.1))+H(q-vec2(.07,.1)))*.25;ao=clamp(1.-(g-y)*1.7,.45,1.12);}
+y+=hop(q);w=vec3(q.x,mix(y,-3.,a.z),q.y);gl_Position=VP*vec4(w,1.);}`;
+const FS = COMMON + `in vec3 w,n;in float h,side,sh,ao,face;uniform float uLayer,uSec;uniform vec2 uRes,uHz;uniform vec3 uEye;out vec4 o;
+vec3 rock(float i,bool buy){int k=int(mod(i,6.));if(buy)return k==0?vec3(.045,.235,.30):k==1?vec3(.09,.41,.48):k==2?vec3(.055,.31,.385):k==3?vec3(.36,.66,.63):k==4?vec3(.075,.36,.43):vec3(.13,.49,.54);return k==0?vec3(.40,.085,.20):k==1?vec3(.70,.19,.31):k==2?vec3(.52,.11,.235):k==3?vec3(.93,.55,.46):k==4?vec3(.60,.14,.27):vec3(.80,.27,.35);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 v=fract(sin(vec4(dot(i,vec2(12.9,78.2)),dot(i+vec2(1,0),vec2(12.9,78.2)),dot(i+vec2(0,1),vec2(12.9,78.2)),dot(i+1.,vec2(12.9,78.2))))*43758.5);return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y);}
+void main(){vec2 u=gl_FragCoord.xy/uRes;bool buy=side<0.;float c=face<.5?h:w.y/uYs;vec3 col;float pt=uNow+w.z*uSpz;
+bool wet=face<.5?h<uLvl:(c<uLvl*1.001&&h<uLvl);
+if(face>.5&&w.y<0.){col=vec3(.169,.051,.110);}
+else if(wet){vec2 q=vec2(w.x*9.,pt*2.2+uSec*.35);float r=ns(q*vec2(1.,.8))+.5*ns(q*2.3+4.);col=mix(vec3(1.,.80,.46),vec3(1.,.95,.82),smoothstep(.45,1.05,r));col=mix(col,vec3(1.,.985,.94),smoothstep(uLvl*.55,uLvl,h)*.8*step(.0001,h));if(face>.5)col*=.93;col*=mix(.86,1.,sh);}
+else{float wob=(ns(vec2(w.x*3.,w.z*2.))-.5)*.35,L=c/uLayer+wob*step(face,.5)*.6,i=floor(L),f=fract(L),d=fwidth(L);col=rock(i,buy);col=mix(col,rock(i-1.,buy),(1.-smoothstep(0.,max(d,.001),f))*.5);
+col*=.93+.14*ns(vec2(w.x*40.,L*7.+w.z*30.));
+if(face<.5){vec3 N=normalize(n);float s=max(dot(N,normalize(vec3(-.62,.40,-.55))),0.);vec3 amb=mix(vec3(.60,.42,.56),vec3(1.,.80,.62),N.y*.5+.5);col=col*(amb*.92*ao+vec3(.92,.70,.44)*s*sh);col+=vec3(1.,.72,.36)*pow(1.-abs(dot(N,normalize(uEye-w))),4.)*.18;}
+else col*=face<1.5?1.18:.8;}
+float fog=smoothstep(.30,1.,-w.z/${ZL});fog=max(fog,smoothstep(.62,.995,abs(w.x)/${XH}));if(w.y<0.&&face>.5)fog*=smoothstep(.0,.0001,-w.z);
+fog=max(fog,.94*smoothstep(uHz.y-.10,uHz.y+.03,u.y)*max(1.-smoothstep(uHz.x*.72,uHz.x*1.45,u.x),smoothstep(1.-uHz.x*1.15,1.-uHz.x*.75,u.x)));col=mix(col,sky(u),fog);o=vec4(col,1.);}`;
+const BV = COMMON + `layout(location=0)in vec2 c;layout(location=1)in vec4 d;layout(location=2)in float up;uniform mat4 VP;uniform vec3 uR,uU;out vec2 k;out float buy,age,z,streak;
+void main(){age=uNow-d.y;buy=d.w;k=c;float r=(.013+.062*sqrt(min(d.z,6.)))*mix(1.,d.z>.2?.75:.5,smoothstep(1.,14.,age));vec2 q=vec2((d.x-uP0)/uDpx,-age/uSpz);z=q.y;float fall=clamp(age/.3,0.,1.),y=max(land(d.x,d.y),uLvl)*uYs+hop(q);
+streak=age<.42?1.:0.;vec3 b=vec3(q.x,y+r*.8+(1.-fall*fall)*1.6,q.y);if(age<0.||age*1./uSpz>${ZL}||abs(q.x)>${XH}){gl_Position=vec4(2,2,2,1);return;}
+if(up>.5){float f=1.-smoothstep(.25,.6,age);b.y+=(c.y*.5+.5)*1.3*f*(.35+min(d.z,2.)*.65);b+=uR*c.x*r*.32;if(f<=0.){gl_Position=vec4(2,2,2,1);return;}streak=2.;}else b+=(uR*c.x+uU*c.y)*r;gl_Position=VP*vec4(b,1.);}`;
+const BF = COMMON + `in vec2 k;in float buy,age,z,streak;uniform vec2 uRes;out vec4 o;
+void main(){vec2 u=gl_FragCoord.xy/uRes;vec3 c=buy>.5?vec3(.10,.55,.60):vec3(.86,.20,.33);if(streak>1.5){float a=(1.-abs(k.x))*(1.-(k.y*.5+.5));if(a<.02)discard;o=vec4(mix(c,vec3(1.,.97,.88),.75),a*.9);return;}
+float r=dot(k,k);if(r>1.)discard;vec3 N=vec3(k,sqrt(1.-r));float s=max(dot(N,normalize(vec3(-.5,.75,.45))),0.);c=c*(.5+.75*s)+pow(s,28.)*.9;c=mix(c,vec3(1.,.97,.86),(1.-smoothstep(.2,.9,age))*.7);c=mix(c,c*.35,smoothstep(.72,1.,r)*.55);o=vec4(mix(c,sky(u),smoothstep(.30,1.,-z/${ZL})),1.);}`;
+const SV = COMMON + `layout(location=0)in vec2 c;out vec2 u;void main(){u=c*.5+.5;gl_Position=vec4(c,0.,1.);}`;
+const SF = COMMON + `in vec2 u;uniform vec3 uSun;uniform vec2 uRes;out vec4 o;void main(){vec3 c=sky(u);vec2 d=(u-uSun.xy)*vec2(uRes.x/uRes.y,1.);float r=length(d);if(uSun.z>0.){c=mix(c,vec3(1.,.90,.62),exp(-r*7.)*.6);c=mix(c,vec3(1.,.955,.80),1.-smoothstep(.0745,.0765,r));}o=vec4(c,1.);}`;
+let pT, pB, pS, meshN, vaoT, vaoB, vaoS, inst, texC, texM, scale = 1;
+const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name.replace('[0]', ''); u[n] = gl.getUniformLocation(p, n); } return { p, u }; };
+function setup() {
+  pT = prog(VS, FS); pB = prog(BV, BF); pS = prog(SV, SF);
+  const v = [], ix = [], hx = NX >> 1; for (let j = 0; j <= NZ; j++) for (let i = -hx; i <= hx; i++) v.push(i, j, 0, 0); const w = NX + 1;
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = j * w + i; ix.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
+  let n = v.length / 4; const strip = (pts, face) => { for (const [i, j] of pts) v.push(i, j, 0, face, i, j, 1, face); for (let k = 0; k < pts.length - 1; k++) { const a = n + k * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } n += pts.length * 2; };
+  strip(Array.from({ length: w }, (_, i) => [i - hx, 0]), 1);
+  const buf = (t, d, u = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, u); return b; };
+  vaoT = gl.createVertexArray(); gl.bindVertexArray(vaoT); buf(gl.ARRAY_BUFFER, new Float32Array(v)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); buf(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(ix)); meshN = ix.length;
+  vaoB = gl.createVertexArray(); gl.bindVertexArray(vaoB); buf(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); inst = buf(gl.ARRAY_BUFFER, 900 * 16, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(1, 1);
+  vaoS = gl.createVertexArray(); gl.bindVertexArray(vaoS); buf(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3])); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+  const tex = (f, w, h) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f, w, h); for (const [k, q] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, q); return t; };
+  texC = tex(gl.R32F, W, ROWS); texM = tex(gl.RG32F, ROWS, 1);
+}
+function upload() {
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texC); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texM); const two = new Float32Array(2);
+  for (const k of dirty) { gl.activeTexture(gl.TEXTURE0); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, k, W, 1, gl.RED, gl.FLOAT, cum, k * W); gl.activeTexture(gl.TEXTURE1); two[0] = base[k]; two[1] = mids[k]; gl.texSubImage2D(gl.TEXTURE_2D, 0, k, 0, 1, 1, gl.RG, gl.FLOAT, two); } dirty.clear();
+}
+// the same sums as the graphics chip does, for labels and pointing
+const at = (r, p) => { const k = ((r % ROWS) + ROWS) % ROWS, x = clamp(p - base[k] - .5, 0, W - 2), i = Math.floor(x); return mix(cum[k * W + i], cum[k * W + i + 1], x - i); };
+const landAt = (p, t) => { if (t <= 0 || t < T - (ROWS - 8) * DT) return 0; const f = t / DT, r = Math.min(Math.floor(f), head), s = clamp(t / 1.2, 0, 1); return mix(at(r, p), at(r + 1, p), clamp(f - r, 0, 1)) * s * s * (3 - 2 * s); };
+const midAt = t => { const f = Math.max(0, t) / DT, r = Math.min(Math.floor(f), head); return mix(mids[r % ROWS], mids[(r + 1) % ROWS], clamp(f - r, 0, 1)); };
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[r + 4] * b[c * 4 + 1] + a[r + 8] * b[c * 4 + 2] + a[r + 12] * b[c * 4 + 3]; return o; };
+const norm = v => { const l = Math.hypot(...v); return v.map(q => q / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+let R = [1, 0, 0], U = [0, 1, 0], F = [0, 0, -1], tanF = .4;
+function look(e, to, as) {
+  F = norm([to[0] - e[0], to[1] - e[1], to[2] - e[2]]); R = norm(cross(F, [0, 1, 0])); U = cross(R, F); eye = e; tanF = Math.tan(.36) * (as < 1 ? 1.12 : 1); const f = 1 / tanF, n = .02, r = 30;
+  VP = mul([f / as, 0, 0, 0, 0, f, 0, 0, 0, 0, (r + n) / (n - r), -1, 0, 0, 2 * r * n / (n - r), 0], [R[0], U[0], -F[0], 0, R[1], U[1], -F[1], 0, R[2], U[2], -F[2], 0, -dot(R, e), -dot(U, e), dot(F, e), 1]);
+}
+const project = (x, y, z) => { const m = VP, w = m[3] * x + m[7] * y + m[11] * z + m[15]; return w <= 0 ? null : [((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * .5 + .5) * cv.clientWidth, (.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * .5) * cv.clientHeight]; };
+const NICE = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000]; let walls = [], wallT = -9;
+function size() { const d = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight, k = d * scale; if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); } if (ov.width !== Math.round(w * d) || ov.height !== Math.round(h * d)) { ov.width = Math.round(w * d); ov.height = Math.round(h * d); } x2.setTransform(d, 0, 0, d, 0, 0); return [w, h]; }
+let last = 0, slow = 0, first = true, drops = 0, fastFor = 0;
+function tock() { const n = performance.now(); const dt = last ? (n - last) / 1000 : 0; last = n; if (mode === 'recording') { let l = Math.min(dt, 5); while (l > 0) { const s = Math.min(l, .1); play(s); advance(s); l -= s; } } else advance(dt); if (paused) lag += dt; return dt; }
+function frame(now, wall) {
+  const dt = wall === undefined ? tock() : wall, [w, h] = size(), as = w / h, spd = Math.min(dt, .1); if (!ready) { sky(); return; }
+  lag = clamp(lag, 0, Math.max(0, Math.min(T, (ROWS - 10) * DT) - .01)); V = T - lag; const m = midAt(V), ease = k => first ? 1 : 1 - Math.exp(-spd * k);
+  if (Math.abs(m - P0) > half * 3) P0 = m; P0 += (m - P0) * ease(1.1); dpx += (half / 1.45 - dpx) * ease(5); const tw = clamp(Math.min(T, (ROWS - 12) * DT) * 1.12, 14, span); Tw += (tw - Tw) * ease(2.5);
+  const wide = XH * .74 * dpx, e = Math.max(landAt(P0 - wide, V), landAt(P0 + wide, V)), ty = .74 / Math.max(e, .5); ys = ys ? ys + (ty - ys) * ease(Math.abs(Math.log(ty / ys)) > .5 ? 3 : .5) : ty; const per = .74 / ys / 11; if (!layer || layer / per > 1.9 || layer / per < .52) layer = NICE.reduce((a, b) => Math.abs(Math.log(b / per)) < Math.abs(Math.log(a / per)) ? b : a);
+  const lvl = .024 / ys, spz = Tw / ZL;
+  // camera
+  for (const k of ['yaw', 'pitch', 'dist', 'tz']) cam[k] += (goal[k] - cam[k]) * ease(7); const tall = clamp(1.25 / as, 1, 1.6);
+  let ex, to; { const c = Math.cos(cam.pitch), D = cam.dist * tall; const up = cam.ty + (as < 1 ? .2 : 0); to = [0, up, cam.tz]; ex = [Math.sin(cam.yaw) * c * D, up + Math.sin(cam.pitch) * D, cam.tz + Math.cos(cam.yaw) * c * D]; }
+  if (fly > 0) { fly += spd / 26; const s = clamp(fly, 0, 1), z = -s * ZL * .74 + .5, rv = q => { let a = 0; for (let i = -3; i <= 3; i++) a += midAt(V + (q + i * .1) * spz); return (a / 7 - P0) / dpx; }; const k = clamp(Math.min(s * 7, (1 - s) * 7), 0, 1), kk = k * k * (3 - 2 * k), fe = [rv(z), .34, z], ft = [rv(z - 1.1), .16, z - 1.1]; ex = ex.map((q, i) => mix(q, fe[i], kk)); to = to.map((q, i) => mix(q, ft[i], kk)); if (fly >= 1) { fly = 0; press('views', 'v', 'front'); } }
+  { const g = Math.max(landAt(P0 + ex[0] * dpx, V + ex[2] * spz) * ys, .03) + .06; if (ex[2] < .05 && ex[1] < g) ex[1] = g; }
+  shake = 0; for (const s of shocks) { const a = V - s.t - .3; if (a > 0 && a < 1.2) shake += s.a * .35 * Math.exp(-a * 4) * Math.sin(a * 55); } ex[1] += shake; look(ex, to, as);
+  upload(); gl.viewport(0, 0, cv.width, cv.height); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); sky();
+  const step = 2 * XH * dpx / NX, vdt = Math.max(1, Math.ceil(Tw / (NZ - 1) / DT)) * DT, set = P => { gl.useProgram(P.p); const u = P.u, f = (n, v) => u[n] && gl.uniform1f(u[n], v); if (u.C) gl.uniform1i(u.C, 0); if (u.M) gl.uniform1i(u.M, 1); f('uNow', V); f('uT', T); f('uHead', head); f('uDpx', dpx); f('uSpz', spz); f('uP0', P0); f('uYs', ys); f('uLvl', lvl); f('uStep', step); f('uDt', vdt); f('uLayer', layer); f('uSec', now / 1000 % 1000 * (calm ? 0 : 1)); u.uRes && gl.uniform2f(u.uRes, cv.width, cv.height); u.uEye && gl.uniform3fv(u.uEye, eye); u.uHz && gl.uniform2f(u.uHz, Math.min(1, 380 / w), 1 - 195 / h); u.VP && gl.uniformMatrix4fv(u.VP, false, VP); if (u.uSh) { const a = new Float32Array(16); shocks.forEach((s, i) => a.set([s.p, s.t, s.a, 0], i * 4)); gl.uniform4fv(u.uSh, a); } };
+  set(pT); gl.bindVertexArray(vaoT); gl.drawElements(gl.TRIANGLES, meshN, gl.UNSIGNED_INT, 0);
+  // trades
+  const d = new Float32Array(900 * 4); let n = 0; for (let i = trades.length - 1; i >= 0 && n < 900; i--) { const t = trades[i]; if (t.t > V) continue; if (V - t.t > Tw) break; if (V - t.t > 6 && t.size < .0015 * Tw / 60) continue; d.set([t.price - REF, t.t, t.size, +t.buy], n++ * 4); }
+  if (n) { set(pB); gl.uniform3fv(pB.u.uR, R); gl.uniform3fv(pB.u.uU, U); gl.bindVertexArray(vaoB); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); gl.vertexAttrib1f(2, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.vertexAttrib1f(2, 1); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.min(n, 60)); gl.depthMask(true); gl.disable(gl.BLEND); }
+  gl.bindVertexArray(null); labels(w, h, lvl, spz); words(now); point(w, h, spz, lvl); first = false;
+  if (wall === undefined && !document.hidden) { slow = mix(slow || .016, Math.min(dt, .2), .03); if (slow > .034 && scale > .55) { scale *= .85; slow = .016; drops++; fastFor = 0; } fastFor = slow < .019 ? fastFor + dt : 0; if (fastFor > 5 && scale < 1 && drops < 4) { scale = Math.min(1, scale / .85); fastFor = 0; } } // keeps it smooth on slower machines
+}
+function sky() { gl.useProgram(pS.p); gl.disable(gl.DEPTH_TEST); gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(pS.u.uRes, cv.width, cv.height); let s = null; if (VP) { const p = project(eye[0] - 2.1, eye[1] + 1.9, eye[2] - 14); s = p && [p[0] / cv.clientWidth, 1 - p[1] / cv.clientHeight]; } gl.uniform3f(pS.u.uSun, s ? s[0] : 0, s ? s[1] : 0, s ? 1 : 0); gl.bindVertexArray(vaoS); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST); }
+function labels(w, h, lvl, spz) {
+  x2.clearRect(0, 0, w, h); if (fly > 0) return; const small = w < 700, fx = p => (p - P0) / dpx, top = p => Math.max(landAt(p, V), lvl) * ys, big = '"Big Shoulders Display","Arial Narrow",sans-serif', say = '"Sofia Sans","Segoe UI",sans-serif'; x2.textBaseline = 'middle';
+  // prices along the front edge
+  const px = project(.1, 0, 0), py = project(0, 0, 0); if (!px || !py) return; const perD = (px[0] - py[0]) / .1 / dpx, st = NICE.find(s => s * perD > (small ? 64 : 92)) || 100, m = midAt(V), mx = project(fx(m), -.07, 0); x2.textAlign = 'center';
+  if (cam.pitch >= 1.1) { x2.font = `700 ${small ? 15 : 17}px ${say}`; x2.fillStyle = '#2b0d1c'; for (let p = Math.ceil((P0 - XH * dpx + REF) / st) * st; p < P0 + XH * .8 * dpx + REF; p += st) { const q = project(fx(p - REF), 0, .16), a = project(fx(p - REF), 0, .03); if (!q || q[0] < 34 || q[0] > w - 34) continue; x2.fillRect(a[0] - 1, a[1], 2, 8); x2.fillText(money(p), q[0], q[1] + 6); } }
+  else {
+    x2.font = `700 ${small ? 15 : 17}px ${say}`; for (let p = Math.ceil((P0 - XH * dpx + REF) / st) * st; p < P0 + XH * dpx + REF; p += st) { const q = project(fx(p - REF), -.065, 0), a = project(fx(p - REF), 0, 0); if (!q || q[0] < 34 || q[0] > w - 34 || (mx && Math.abs(q[0] - mx[0]) < (small ? 74 : 100))) continue; x2.fillStyle = '#fff1d6b8'; x2.fillRect(a[0] - 1, a[1], 2, 7); x2.fillText(money(p), q[0], a[1] + 20); }
+    if (mx) { const a = project(fx(m), 0, 0); x2.fillStyle = '#fff1d6'; x2.font = `800 ${small ? 24 : 30}px ${big}`; x2.beginPath(); x2.moveTo(a[0], a[1] + 1); x2.lineTo(a[0] - 7, a[1] + 11); x2.lineTo(a[0] + 7, a[1] + 11); x2.fill(); x2.fillText(money(m + REF), a[0], a[1] + 27); }
+    // how much rock: a label where the front edge climbs past each round amount
+    x2.font = `700 ${small ? 14 : 16}px ${say}`; const mark = NICE.find(s => s * ys * (py[1] - project(0, 1, 0)[1]) > 46 && s >= layer) || layer * 5;
+    for (const s of [-1, 1]) { let c = 1, ly = 1e9; for (let i = 1; i < 300; i++) { const p = m + s * i * Math.max(1, dpx * XH / 300), v = landAt(p, V); if (v < c * mark) continue; while (v >= (c + 1) * mark) c++; const q = project(fx(p), c * mark * ys, 0); c++; if (!q || q[0] < 60 || q[0] > w - 60 || ly - q[1] < 20) continue; ly = q[1]; x2.fillStyle = '#fff1d6'; x2.textAlign = s < 0 ? 'right' : 'left'; const tx = q[0] + s * 8, t = (c - 1) * mark + ' BTC', tw = x2.measureText(t).width; x2.fillStyle = s < 0 ? '#0b3c4ccc' : '#661633cc'; x2.fillRect(s < 0 ? tx - tw - 5 : tx - 5, q[1] + 2, tw + 10, 20); x2.fillStyle = '#fff1d6'; x2.fillText(t, tx, q[1] + 12.5); } }
+  }
+  // the biggest single price level each side
+  if (V - wallT > 1 || V < wallT) { wallT = V; walls = [-1, 1].map(s => { let b = 0, bp = 0, tot = landAt(m + s * half * 1.3, V); for (let i = 2; i < half * 1.3; i++) { const q = Math.floor(m) + s * i + .5, v = landAt(q + s * .5, V) - landAt(q - s * .5, V); if (v > b) { b = v; bp = q; } } return b > tot * .1 ? { p: bp, v: b, s } : null; }); }
+  if (cam.pitch < 1.1) for (const k of walls) if (k) { const q = project(fx(k.p), top(k.p) * 1, 0); if (!q || q[0] < 90 || q[0] > w - 90) continue; const y = q[1] - (small ? 26 : 40); x2.strokeStyle = x2.fillStyle = '#2b0d1c'; x2.lineWidth = 2; x2.beginPath(); x2.moveTo(q[0], q[1]); x2.lineTo(q[0], y); x2.stroke(); x2.textAlign = 'center'; x2.font = `700 ${small ? 14 : 16}px ${say}`; const t = `${btc(k.v)} at ${money(Math.floor(k.p) + REF)}`, tw = x2.measureText(t).width + 16; x2.fillRect(q[0] - tw / 2, y - 24, tw, 25); x2.fillStyle = '#fff1d6'; x2.fillText(t, q[0], y - 11); }
+  // time, beside the river
+  x2.textAlign = 'left'; x2.font = `700 ${small ? 14 : 15}px ${say}`; const ts = [5, 10, 15, 30, 60, 120, 180, 300, 600].find(s => s / Tw > .16); let ly = 1e9; for (let s = ts; s < Tw * .75 && s < V; s += ts) { const p = midAt(V - s), a = project(fx(p), lvl * ys, -s / spz); if (!a || ly - a[1] < 20) continue; ly = a[1]; x2.fillStyle = '#2b0d1c'; const t = s < 60 ? s + ' s ago' : (s / 60).toFixed(s % 60 ? 1 : 0) + ' min ago'; x2.textAlign = 'center'; const tw = x2.measureText(t).width + 10; x2.fillStyle = '#fff1d6e0'; x2.fillRect(a[0] - tw / 2, a[1] - 9, tw, 18); x2.fillStyle = '#2b0d1c'; x2.fillText(t, a[0], a[1] + 1); }
+}
+// ---------- words ----------
+let wordsAt = 0; const put = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; };
+function words(now) {
+  if (now - wordsAt < 120) return; wordsAt = now; const p = midAt(V) + REF, live = lag < .5 && !paused, s = money(p, 2); $('price').innerHTML = s.slice(0, -3) + '<small>' + s.slice(-3) + '</small>';
+  const back = Math.min(60, V), was = back > 5 ? midAt(V - back) + REF : p, d = p - was, move = Math.abs(d) < .5 ? 'Steady' : (d > 0 ? 'Up ' : 'Down ') + money(Math.abs(d), Math.abs(d) < 10 ? 2 : 0), over = back > 5 ? ` over the last ${back > 59 ? 'minute' : Math.round(back) + ' seconds'}.` : '.';
+  const src = mode === 'live' ? 'Live from Coinbase.' : mode === 'gap' ? 'Connection lost, trying again.' : 'Recorded on ' + new Date(rec.at).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + '. There is no live feed here.';
+  put('say', `${src} ${back > 5 ? move + over : 'The canyon is starting to form.'}`);
+  const m = p - REF, b = landAt(m - half, V), a = landAt(m + half, V); $('sides').hidden = false; put('nb', `${btc(b)} to buy`); put('ns', `${btc(a)} for sale`); $('bal').style.width = clamp(b / (a + b || 1) * 100, 3, 97) + '%';
+  put('bigt', big && T - big.t < 90 && live ? `Biggest trade lately: ${btc(big.size)} ${big.buy ? 'bought' : 'sold'}, worth ${money(big.size * big.price)}.` : `Waiting within ${money(half)} of the price.`);
+  const have = Math.min(T, (ROWS - 10) * DT); if (document.activeElement !== $('scrub') || !dragging) $('scrub').value = 1000 * (1 - lag / Math.max(have, 1)); $('scrub').style.setProperty('--f', $('scrub').value / 10 + '%'); put('back', live ? 'Now' : lag < 60 ? Math.round(lag) + ' s ago' : `${Math.floor(lag / 60)} min ${Math.round(lag % 60)} s ago`); $('scrub').setAttribute('aria-valuetext', $('back').textContent);
+}
+// ---------- pointing ----------
+let mouse = null; const tip = $('tip');
+function point(w, h, spz, lvl) {
+  if (!mouse || held || fly > 0) { tip.hidden = true; return; } const u = (mouse[0] / w * 2 - 1) * tanF * w / h, v = (1 - mouse[1] / h * 2) * tanF, d = norm([0, 1, 2].map(i => F[i] + R[i] * u + U[i] * v)); let hit = null, y0 = 0;
+  for (let s = .1; s < 11; s += .02 + s * .004) { const q = [eye[0] + d[0] * s, eye[1] + d[1] * s, eye[2] + d[2] * s]; if (q[2] > 0 || Math.abs(q[0]) > XH * .8) continue; if (q[2] < -ZL * .8 || q[1] < -.05) break; const g = Math.max(landAt(P0 + q[0] * dpx, V + q[2] * spz), lvl) * ys; if (q[1] <= g) { hit = q; y0 = g; break; } }
+  if (!hit) { tip.hidden = true; return; } const p = P0 + hit[0] * dpx, t = V + hit[2] * spz; if (t < .5) { tip.hidden = true; return; } const c = landAt(p, t), m = midAt(t), ago = T - t, buy = p < m;
+  const q = project(hit[0], y0, hit[2]); x2.strokeStyle = '#fff'; x2.lineWidth = 3; x2.beginPath(); x2.arc(q[0], q[1], 7, 0, 7); x2.stroke();
+  tip.innerHTML = `<b>${money(p + REF)}</b>${ago < 2 ? '' : `${ago < 60 ? Math.round(ago) + ' seconds' : (ago / 60).toFixed(1) + ' minutes'} ago. `}${c < lvl ? 'The river. Hardly anything was waiting here.' : `${btc(c)} of ${buy ? 'buy' : 'sell'} orders between here and the price, worth ${money(Math.round(c * (p + REF) / 1000) * 1000)}.`}`; tip.hidden = false;
+  const bw = 238, bh = tip.offsetHeight; tip.style.transform = `translate(${clamp(mouse[0] + (mouse[0] > w - bw - 40 ? -bw - 20 : 20), 8, w - bw - 8)}px,${clamp(mouse[1] - bh - 14, 8, h - bh - 8)}px)`;
+}
+const ptr = new Map(); let held = false, pinch = 0, dragging = false; const orbit = (dx, dy) => { goal.yaw = clamp(goal.yaw - dx, -1.15, 1.15); goal.pitch = clamp(goal.pitch + dy, .1, 1.5); if (fly) { fly = 0; } press('views', 'v', ''); }, zoom = k => goal.dist = clamp(goal.dist * k, 1.5, 6);
+cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.offsetX, e.offsetY]); held = false; };
+cv.onpointermove = e => { const o = ptr.get(e.pointerId); mouse = e.pointerType === 'touch' && !o ? null : [e.offsetX, e.offsetY]; if (!o) return; const n = [e.offsetX, e.offsetY]; if (ptr.size === 1) { if (held || Math.hypot(n[0] - o[0], n[1] - o[1]) > 4) { held = true; orbit((n[0] - o[0]) * .005, (n[1] - o[1]) * .005); ptr.set(e.pointerId, n); } } else { ptr.set(e.pointerId, n); const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d); pinch = d; held = true; } };
+cv.onpointerup = cv.onpointercancel = e => { ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) held = false; }; cv.onpointerleave = () => { if (!ptr.size) mouse = null; };
+cv.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(clamp(e.deltaY, -120, 120) * .0012)); }, { passive: false });
+cv.onkeydown = e => { const k = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, .1], ArrowDown: [0, -.1] }[e.key]; if (k) { orbit(...k); e.preventDefault(); } else if (e.key === '+' || e.key === '=') zoom(.88); else if (e.key === '-') zoom(1.14); };
+// ---------- controls ----------
+function press(g, k, v) { for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset[k] === String(v)); }
+$('views').onclick = e => { const v = e.target.dataset.v; if (!v) return; press('views', 'v', v); fly = v === 'fly' ? .001 : 0; if (v !== 'above') Object.assign(goal, { yaw: 0, pitch: .4, dist: 3.5, tz: -.8 }); else Object.assign(goal, { yaw: 0, pitch: 1.47, dist: 5.4, tz: -1.6 }); };
+$('widths').onclick = e => { const v = +e.target.dataset.w; if (v) { half = v; press('widths', 'w', v); wallT = -9; } };
+$('spans').onclick = e => { const v = +e.target.dataset.s; if (v) { span = v; press('spans', 's', v); } };
+const setPause = v => { paused = v; $('pause').textContent = v ? 'Play' : lag > .5 ? 'Go live' : 'Pause'; };
+$('pause').onclick = () => { if (paused) { lag = lag < 1 ? 0 : lag; setPause(false); } else if (lag > .5) { lag = 0; setPause(false); } else setPause(true); };
+$('scrub').oninput = () => { const have = Math.min(T, (ROWS - 10) * DT); dragging = true; lag = (1 - $('scrub').value / 1000) * have; if (lag < .6) lag = 0; setPause(paused && lag > 0); }; $('scrub').onchange = () => dragging = false;
+$('how').onclick = () => { $('info').showModal(); $('info').scrollTop = 0; }; $('shut').onclick = () => $('info').close(); $('info').onclick = e => { if (e.target === $('info')) $('info').close(); };
+// ---------- sound ----------
+let ac = null, out = null, on = false, lastPing = 0;
+$('sound').onclick = () => { on = !on; if (on && !ac) { ac = new AudioContext(); out = ac.createDynamicsCompressor(); const g = ac.createGain(); g.gain.value = .5; out.connect(g).connect(ac.destination); } if (ac) on ? ac.resume() : ac.suspend(); $('sound').setAttribute('aria-pressed', on); };
+function ping(t) { if (!on || !ac || document.hidden) return; const n = ac.currentTime; if (n - lastPing < .06 && t.size < .05) return; lastPing = n; const s = [0, 2, 4, 7, 9], st = Math.round((t.price - REF - P0) / half * 7) + 10, f = 196 * 2 ** (Math.floor(st / 5) + s[((st % 5) + 5) % 5] / 12), o = ac.createOscillator(), g = ac.createGain(), p = ac.createStereoPanner(), v = clamp(.05 + Math.sqrt(t.size) * .4, .05, .5), l = .25 + Math.min(1.6, Math.sqrt(t.size) * 1.5); p.pan.value = t.buy ? .5 : -.5; o.type = 'triangle'; o.frequency.value = t.size > .3 ? f / 4 : t.buy ? f : f / 2; g.gain.setValueAtTime(0, n + .28); g.gain.linearRampToValueAtTime(v, n + .285); g.gain.exponentialRampToValueAtTime(.0004, n + .28 + l); o.connect(g).connect(p).connect(out); o.start(n + .28); o.stop(n + .3 + l); }
+
+if (!gl) fail('This page needs 3D graphics (WebGL 2), and this browser does not offer it.');
+else try { setup(); connect(); const loop = t => { frame(t); requestAnimationFrame(loop); }; requestAnimationFrame(loop); } catch (e) { fail('The graphics chip could not run this page.'); console.error(e); }
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics stopped. Reload the page to start again.'); });
+window.canyon = { frame, S: () => ({ mode, T, V, head, bid, ask, ys, layer, half, lag, paused, n: trades.length, scale, slow, fly, shocks, walls, big }), cam, goal, landAt, midAt, gl, advance, get ws() { return ws; }, trade }; // handy from the console
+}
+</script>
+</body>
+</html>

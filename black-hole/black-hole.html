@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Falling into a black hole</title>
+<meta name="claude:search" content="An interactive spinning black hole, ray traced through curved space in real time. Orbit around it, point at any part of the picture to see the path its light took, drop a flashing beacon and watch it slow down and fade, or let go and fall in with a clock running, ending in an imagined dark void where clicks send out pulses of light. Controls for the hole's size, spin and light shift, plus a white ink-dot view after the first simulated picture from 1979. Dark picture, grey-green cockpit panel. Physics simulation, Kerr black hole, gravitational lensing, Interstellar-style accretion disc.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=National+Park:wght@400;500;600;700&display=swap">
+<style>
+:root{--panel:#a9b5a4;--ink:#141a13;--soft:#36402f;--deep:#0e130e;--go:#d63c12;--pale:#f3f5ef}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#000;color:var(--ink);font:500 16px/1.4 "National Park",system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 336px;overflow:hidden}
+main{position:relative;height:100vh;height:100dvh;overflow:hidden;background:#000}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-4px}
+#gl:active{cursor:grabbing}
+.head{position:absolute;left:28px;top:22px;max-width:23em;color:var(--pale);pointer-events:none;text-shadow:0 0 10px #000,0 0 3px #000}
+h1{font-size:clamp(28px,3.1vw,44px);line-height:1.03;font-weight:700;margin:0 0 10px;letter-spacing:-.01em;text-wrap:balance}
+#say{margin:0;font-size:17px;text-wrap:pretty}
+#aim{position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px;border:2px solid #ff8a5c;border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px #0008}
+.trip{position:absolute;left:28px;right:28px;bottom:20px;color:var(--pale)}
+.marks{position:relative;height:24px;font-size:15px;text-shadow:0 0 6px #000}
+.marks span{position:absolute;white-space:nowrap;padding-left:7px;border-left:2px solid var(--pale);height:40px;line-height:18px}
+aside{background:var(--panel);height:100vh;height:100dvh;overflow-y:auto;padding:18px 18px 16px;display:flex;flex-direction:column;gap:14px}
+#map{width:100%;height:210px;display:block;background:var(--deep);border-radius:3px}
+#path{margin:8px 0 0;font-size:15px;min-height:4.2em}
+.row{display:flex;gap:4px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;color:var(--ink);background:none;border:0;border-radius:3px;min-height:44px;padding:4px 11px 2px;cursor:pointer}
+button:hover{background:#0001}
+button[aria-pressed=true]{background:var(--ink);color:var(--pale)}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.go{background:var(--go);color:#fff;flex:1.2;font-size:18px;min-height:50px}.go:hover{background:#b9310c}
+.alt{flex:1;box-shadow:inset 0 0 0 2px var(--ink);min-height:50px}
+button:disabled{opacity:.45;cursor:default}
+#holes button{flex:1 1 auto;padding:4px 8px 2px}
+label.sl{display:grid;grid-template-columns:1fr auto;font-weight:600}
+label.sl output{font-weight:500;color:var(--soft)}
+input[type=range]{color:inherit;grid-column:1/-1;-webkit-appearance:none;appearance:none;width:100%;height:32px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:currentColor}
+input[type=range]::-moz-range-track{height:2px;background:currentColor}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:26px;margin-top:-12px;background:currentColor;border-radius:2px}
+input[type=range]::-moz-range-thumb{width:14px;height:26px;background:currentColor;border:0;border-radius:2px}
+#trip::-webkit-slider-thumb{background:var(--go)}#trip::-moz-range-thumb{background:var(--go)}
+dl{margin:0;display:grid;grid-template-columns:1fr auto;border-top:2px solid var(--ink)}
+dt,dd{margin:0;padding:7px 0 5px;border-bottom:1px solid #141a1355}
+dd{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.foot{margin-top:auto;flex-wrap:nowrap}.foot button{flex:1 1 auto;padding:4px 6px 2px;white-space:nowrap}
+dialog{border:0;padding:26px 28px;max-width:600px;width:calc(100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;background:var(--panel);color:var(--ink);border-radius:4px;font-size:17px;line-height:1.5}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 12px;font-size:28px;line-height:1.1}dialog p{margin:0 0 13px}dialog a{color:inherit}
+#fail{position:absolute;inset:0;display:grid;place-content:center;padding:30px;color:var(--pale);font-size:18px;max-width:34em;margin:auto}
+@media(max-width:860px){
+ html,body{height:auto}
+ body{display:block;overflow:auto;background:var(--panel)}
+ main{height:56vh;height:56svh;position:sticky;top:0;z-index:1}
+ aside{height:auto;overflow:visible;padding:14px 16px 24px}
+ .head{left:16px;right:16px;top:14px}#say{font-size:15px;line-height:1.3}h1{font-size:26px;margin-bottom:6px}
+ .trip{left:16px;right:16px;bottom:4px}.marks{font-size:13px}
+ #map{height:180px}.acts{order:-1}
+}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="gl" tabindex="0" role="img" aria-label="A black hole with a glowing disc of gas. Drag or use the arrow keys to move around, plus and minus to go closer or further."></canvas>
+  <div id="aim" hidden></div>
+  <div class="head"><h1>Falling into a black hole</h1><p id="say" role="status"></p></div>
+  <div class="trip" id="tripbox" hidden>
+    <div class="marks" id="marks"></div>
+    <input type="range" id="trip" min="0" max="1000" step="1" value="0" aria-label="Move through the fall">
+  </div>
+  <p id="fail" hidden></p>
+</main>
+<aside aria-label="Controls">
+  <div>
+    <canvas id="map" role="img" aria-label="Side view of the hole, the disc and you, with the path of the light you are pointing at"></canvas>
+    <p id="path"></p>
+  </div>
+  <div class="row acts">
+    <button class="go" id="fall" type="button">Let go</button>
+    <button class="alt" id="drop" type="button">Drop a beacon</button>
+  </div>
+  <div class="row" id="holes" role="group" aria-label="Which black hole"></div>
+  <label class="sl">Spin <output id="spinO"></output><input type="range" id="spin" min="0" max="0.99" step="0.01" value="0.9"></label>
+  <dl id="facts"></dl>
+  <div class="row foot">
+    <button id="shift" type="button" aria-pressed="true">Light shift</button>
+    <button id="dots" type="button" aria-pressed="false">1979 dots</button>
+    <button id="hold" type="button" aria-pressed="false">Pause</button>
+    <button id="about" type="button" aria-label="How it works">?</button>
+  </div>
+</aside>
+<dialog id="info" aria-labelledby="ih">
+  <h2 id="ih">How it works</h2>
+  <p>Nothing here is a painted effect. For every pixel, the page follows a ray of light backwards from your eye through the space around a spinning black hole, using Einstein’s equations, until it hits the disc, reaches the stars or ends at the hole. The arch over the top is the far side of the disc: its light is bent up and over.</p>
+  <p>One side is brighter because the gas there races towards you at a large fraction of the speed of light. Switch off <b>Light shift</b> to see the even disc of the film <i>Interstellar</i>, whose makers chose to leave this effect out.</p>
+  <p>A beacon never seems to cross the horizon. It does cross, by its own clock. But light sent from just outside takes longer and longer to climb out, so you see its flashes slow, redden and go dark.</p>
+  <p>The view is the same for every size of hole. What changes is the clock and the pull: near a small one you would be torn apart long before the edge, while the largest would let you cross without feeling it.</p>
+  <p><b>1979 dots</b> is a nod to Jean-Pierre Luminet, who worked out the first picture of a black hole’s disc with a punch-card computer and then placed the dots by hand in ink.</p>
+  <p>The gas is a thin, flat disc with made-up texture and colours shifted into the range you can see; a real one would blaze in X-rays or radio. The fall stops at the inner horizon of a spinning hole, because past there nobody trusts the equations. The void that follows is imagined.</p>
+  <p>Drag to move, scroll to go closer, point at anything to trace its light. In the void, click to send out light. Keys: arrows, plus and minus, Space to pause, Enter for a pulse.</p>
+  <button class="go" id="shut" type="button" style="padding-inline:26px">Close</button>
+</dialog>
+
+<script id="v" type="x">#version 300 es
+void main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.,0,1);}</script>
+
+<script id="f-trace" type="x">#version 300 es
+precision highp float;precision highp int;
+uniform vec4 P0,P1,P2,P3;       // light covectors (x,y,z,t): backwards in time, right, up, ahead
+uniform vec3 X;uniform float A,T,RIN,ROUT,RP,tanF,shift,starsOn,seed;
+uniform vec2 res,jit;uniform vec3 beacon; // on, first time, last time
+uniform highp sampler2D W;
+out vec4 o;
+float pt;
+void D(vec3 x,vec3 p,out vec3 dx,out vec3 dp,out float dt,out float r){
+  float a2=A*A,w=dot(x,x)-a2,S=sqrt(w*w+4.*a2*x.z*x.z),r2=max(.5*(w+S),1e-5);r=sqrt(r2);
+  float R=r2+a2,xp=dot(x.xy,p.xy),N=r*xp+A*(x.y*p.x-x.x*p.y);
+  vec3 l=vec3((r*x.x+A*x.y)/R,(r*x.y-A*x.x)/R,x.z/r);
+  float L=dot(l,p)-pt,z2=a2*x.z*x.z,Q=r2*r2+z2,f=2.*r2*r/Q;
+  vec3 gr=(r2*x+vec3(0,0,a2*x.z))/(r*S);
+  float fr=2.*r2*(3.*Q-4.*r2*r2)/(Q*Q),fz=-4.*r2*r*a2*x.z/(Q*Q);
+  float lr=xp/R-2.*r*N/(R*R)-x.z*p.z/r2;
+  vec3 dl=vec3((r*p.x-A*p.y)/R,(r*p.y+A*p.x)/R,p.z/r)+lr*gr;
+  dx=p-f*L*l;dp=.5*L*L*(fr*gr+vec3(0,0,fz))+f*L*dl;dt=f*L-pt;
+}
+float h1(uvec3 q){q=q*uvec3(1597334673u,3812015801u,2798796415u);uint n=(q.x^q.y^q.z)*1597334673u;n^=n>>15;n*=2246822519u;n^=n>>13;return float(n)*2.3283064e-10;}
+float vn(vec3 p){vec3 i=floor(p),f=p-i;f=f*f*(3.-2.*f);uvec3 u=uvec3(ivec3(i)+1000);
+  #define H(a,b,c) h1(u+uvec3(a,b,c))
+  return mix(mix(mix(H(0,0,0),H(1,0,0),f.x),mix(H(0,1,0),H(1,1,0),f.x),f.y),mix(mix(H(0,0,1),H(1,0,1),f.x),mix(H(0,1,1),H(1,1,1),f.x),f.y),f.z);}
+float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}
+// light of a hot body at three wavelengths, relative to a 6500 K one: a shift in frequency is exactly a shift in temperature
+vec3 hot(float T){vec3 k=14388./vec3(.610,.549,.468);return (exp(k/6500.)-1.)/(exp(min(k/max(T,60.),80.))-1.);}
+float gas(float r,vec2 x,float t,float om){ // two copies of the clouds, each wound up by the orbit, fading into each other
+  const float P=44.;float s=0.;
+  for(int i=0;i<2;i++){float q=t/P+float(i)*.5,k=floor(q),f=q-k,a=-om*(f-.5)*P,c=cos(a),n=sin(a);
+    vec2 y=mat2(c,n,-n,c)*x;s+=(1.-abs(2.*f-1.))*fbm(vec3(y*.85,k*7.3+float(i)*3.1));}
+  return s;}
+vec3 stars(vec3 d,vec3 ax,vec3 ay){
+  float b=dot(ax,ax),c=dot(ay,ay),e=dot(ax,ay),det=max(b*c-e*e,1e-16),mag=clamp(3.2e-6/sqrt(det),.02,14.);
+  vec3 s=vec3(0),m=abs(d);int f=m.x>m.y&&m.x>m.z?0:m.y>m.z?1:2;
+  for(int k=0;k<2;k++){
+    float n=k==0?26.:74.;vec3 q=f==0?d.xyz:f==1?d.yzx:d.zxy;float sg=sign(q.x);vec2 uv=q.yz/abs(q.x)*n;
+    ivec2 c0=ivec2(floor(uv));uvec3 id=uvec3(c0+512,f*2+(sg>0.?1:0)+k*8);
+    float r1=h1(id),r2=h1(id+91u),r3=h1(id+177u),r4=h1(id+313u);
+    if(r4>(k==0?.24:.5))continue;
+    vec2 st=(vec2(c0)+.22+.56*vec2(r1,r2))/n;vec3 v=normalize(vec3(sg,st));v=f==0?v:f==1?v.zxy:v.yzx;
+    v-=d;float px=dot(v,ax),py=dot(v,ay);vec2 g=vec2(c*px-e*py,b*py-e*px)/det;
+    float I=(k==0?.26:.07)*pow(r3,-.7)*exp(-dot(g,g)*1.5)*mag*(1.-smoothstep(.12,.3,sqrt(max(b,c))*n));
+    s+=min(I,30.)*hot((3400.+(k==0?26000.:12000.)*r4*r1+2500.*r2)*shiftT(d));
+  }
+  return s;}
+void main(){
+  vec2 q=(gl_FragCoord.xy+jit)*2./res-1.;q.x*=res.x/res.y;q*=tanF;
+  vec3 n=normalize(vec3(q,1.));
+  vec4 P=P0+P1*n.x+P2*n.y+P3*n.z;pt=P.w;
+  vec3 x=X,p=P.xyz,dx,dp,dx2,dp2,col=vec3(0),dir=vec3(0,0,1);float dt,dt2,r,rm,t=T,op=1.,fate=0.,best=4.;vec3 glow=vec3(0);
+  float far=max(60.,length(X)*2.);
+  D(x,p,dx,dp,dt,r);
+  // inside the horizon only light that fell in after you can be seen; the rest of the view is truly dark
+  bool out0=r>RP;float seen=out0?1e3:0.;
+  bool dark=!out0&&pt*(RP*RP+A*A)+A*(x.x*p.y-x.y*p.x)<=0.;
+  float dith=h1(uvec3(gl_FragCoord.xy,uint(seed)));
+  for(int i=0;i<150;i++){
+    if(dark){fate=2.;break;}
+    float v=max(length(dx),abs(dt)*.8),h=(.085*r+.004)*(i==0?.4+.6*dith:1.)/v;
+    if(abs(x.z)<.35*r)h*=.75;
+    vec3 xm=x+dx*h*.5,pm=p+dp*h*.5;
+    D(xm,pm,dx2,dp2,dt2,rm);
+    vec3 y=x+dx2*h;p+=dp2*h;float t1=t+dt2*h;
+    if(y.z*x.z<0.){
+      float s=x.z/(x.z-y.z);vec3 c=mix(x,y,s);float rc=sqrt(max(dot(c.xy,c.xy)-A*A,0.));
+      if(rc>RIN&&rc<ROUT){
+        float om=1./(pow(rc,1.5)+A),k=1.-A*om,ut=1./sqrt(max(1.-om*om*(rc*rc+A*A)-2./rc*k*k,1e-4));
+        float g=1./(ut*(pt+om*(c.x*p.y-c.y*p.x)));
+        float te=mix(t,t1,s),tx=gas(rc,c.xy,te,om),ring=vn(vec3(rc*3.1,4.,2.))*.5+vn(vec3(rc*9.,1.,8.))*.3;
+        float edge=smoothstep(RIN,RIN*1.12,rc)*(1.-smoothstep(ROUT*.55,ROUT,rc));
+        float den=smoothstep(.22,.74,tx+.55*(ring-.4))*edge;if(starsOn<.5){den=.8*edge;tx=.6;}
+        float Te=8000.*pow(RIN/rc,.75)*pow(1.-sqrt(RIN*.86/rc),.25);
+        float al=clamp(den*1.3+.55*edge,0.,.97);
+        vec3 e=hot(Te*mix(1.,g,shift)*(.8+.4*tx));e*=pow(dot(e,vec3(.3,.5,.2))+1e-5,-.52)*(.5+2.6*den*den)*1.15;e=max(mix(vec3(dot(e,vec3(.3,.5,.2))),e,1.35),0.);
+        col+=op*al*e;op*=1.-al;
+        if(op<.02){fate=1.;break;}
+      }
+    }
+    if(beacon.x>.5){
+      float tm=.5*(t+t1),u=(tm-beacon.y)/(beacon.z-beacon.y);
+      if(u>0.){u=min(u,.9999)*1023.;int k=int(u);float fr=u-float(k);
+        vec4 b=mix(texelFetch(W,ivec2(k,0),0),texelFetch(W,ivec2(k+1,0),0),fr);
+        vec4 w=mix(texelFetch(W,ivec2(k,1),0),texelFetch(W,ivec2(k+1,1),0),fr);
+        vec3 sg=y-x,d=b.xyz-x;float s=clamp(dot(d,sg)/dot(sg,sg),0.,1.);
+        d-=s*sg;float d2=dot(d,d);if(d2<best){best=d2;float g=1./max(pt*w.w+dot(p,w.xyz),1e-3),fl=fract(b.w/7.);
+          float on=.65+smoothstep(0.,.05,fl)*(1.-smoothstep(.34,.46,fl))*1.5;vec3 c=hot(7600.*g);c*=pow(dot(c,vec3(.3,.5,.2))+1e-5,-.4);
+          glow=op*on*c*(9.*exp(-d2/.034)+1.*exp(-d2/.26));}}
+    }
+    x=y;t=t1;
+    D(x,p,dx,dp,dt,r);
+    seen=max(seen,r);if(r<RP*1.004&&seen>RP*1.02){fate=2.;break;}
+    if(dot(p,p)>4000.*pt*pt+4000.){fate=2.;break;}
+    if(r>far&&dot(x,dx)>0.){fate=3.;break;}
+    if(r<.03){fate=2.;break;}
+  }
+  col+=glow;dir=normalize(dx);
+  vec3 ax=dFdx(dir),ay=dFdy(dir);
+  if(fate==3.&&starsOn>.5){
+    gshift=shift>.5?1./max(pt,.02):1.;
+    vec3 s=stars(dir,ax,ay);
+    // a faint band of distant stars
+    vec3 bn=normalize(vec3(.35,.45,.82));float lat=dot(dir,bn),lon=fbm(dir*3.+3.);
+    float band=exp(-pow(lat*3.4+(lon-.5)*.7,2.)),du=smoothstep(.42,.7,fbm(dir*6.5+9.))*exp(-lat*lat*40.);
+    s+=band*(.35+1.1*lon*lon*2.)*(1.-.8*du)*.3*hot((3500.+2600.*lon)*gshift);
+    col+=op*s;
+  }
+  o=vec4(min(col,vec3(60.)),1.);
+}</script>
+
+<script id="f-void" type="x">#version 300 es
+precision highp float;precision highp int;
+uniform vec3 R,U,F,O;uniform vec2 res,jit;uniform float tanF;uniform vec4 pulses[5]; // where each pulse began, seen from here, and its age
+out vec4 o;
+//LIB
+const float C=5.;
+vec3 tint(float age){vec3 c=hot(16000.*exp(-age*.26));c=max(mix(vec3(dot(c,vec3(.3,.5,.2))),c,1.5),0.);return c/(dot(c,vec3(.3,.5,.2))+1e-4);} // light tires and reddens as it goes
+void main(){
+  vec2 q=(gl_FragCoord.xy+jit)*2./res-1.;q.x*=res.x/res.y;q*=tanF;vec3 d=normalize(F+q.x*R+q.y*U),col=vec3(0);
+  float px=2.*tanF/res.y;
+  for(int k=0;k<5;k++){vec4 u=pulses[k];float a=u.w;if(a<0.||a>16.)continue; // a shell of light, showing the smoke it passes through
+    float rad=a*C+.05,b=dot(u.xyz,d),e=dot(u.xyz,u.xyz)-rad*rad,s=b*b-e;vec3 c=tint(a);float dim=exp(-a*.24);
+    float m=length(cross(u.xyz,d));if(b>0.)col+=c*exp(-a*2.2)*(14.*exp(-m*m*9.)+.5/(1.+m*m*3.));
+    if(s<=0.)continue;s=sqrt(s);
+    for(int j=0;j<2;j++){float t=j==0?b-s:b+s;if(t<.2)continue;vec3 w=O+d*t,v=w*.16;v+=1.6*vec3(vn(v*1.3+5.),vn(v*1.3+19.),vn(v*1.3+31.));
+      float n=fbm(v),wisp=pow(smoothstep(.45,.82,n),2.)+.07*pow(1.-abs(2.*fbm(v*2.3+7.)-1.),9.);
+      col+=c*wisp*dim*min(rad/(s+.12*rad),4.)*.5*smoothstep(1.,9.,t);}
+  }
+  vec3 cell=floor(O),st=sign(d),inv=1./max(abs(d),1e-5),side=(st*(cell-O)+st*.5+.5)*inv; // drifting dust, one speck to a cell
+  for(int i=0;i<46;i++){
+    uvec3 id=uvec3(ivec3(cell)+5000);float h0=h1(id);
+    if(h0<.22){vec3 g=cell+.3+.4*vec3(h1(id+11u),h1(id+23u),h1(id+37u))-O;float t=dot(g,d);
+      if(t>.15){float m=length(g-d*t),w=max(px*t*.9,.006),lit=.05*exp(-t*.42);vec3 c=vec3(.75,.82,1.)*lit;
+        for(int k=0;k<5;k++){vec4 u=pulses[k];if(u.w<0.||u.w>16.)continue;float x=length(g-u.xyz)-u.w*C;c+=tint(u.w)*1.6*exp(-u.w*.2)*(x<0.?exp(x*1.1):exp(-x*x*30.));}
+        col+=c*exp(-m*m/(w*w))*(.3+2.*h1(id+51u))*min(1.,.00006/(w*w)+.25);}}
+    vec3 s=step(side.xyz,side.yzx)*step(side.xyz,side.zxy);side+=s*inv;cell+=s*st;
+  }
+  o=vec4(min(col,vec3(60.)),1.);
+}</script>
+
+<script id="f-mix" type="x">#version 300 es
+precision highp float;uniform sampler2D a,b;uniform float k;out vec4 o;
+void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 n=texelFetch(b,p,0),h=texelFetch(a,p,0);
+  if(any(isnan(n))||any(isinf(n)))n=vec4(0,0,0,1);if(any(isnan(h)))h=n;o=mix(h,n,k);}</script>
+<script id="f-down" type="x">#version 300 es
+precision highp float;uniform sampler2D a;uniform vec2 px;out vec4 o;
+void main(){vec2 u=gl_FragCoord.xy*px;vec2 d=px*.5;o=.25*(texture(a,u+vec2(d.x,d.y)*.5)+texture(a,u+vec2(-d.x,d.y)*.5)+texture(a,u+vec2(d.x,-d.y)*.5)+texture(a,u-d*.5));}</script>
+<script id="f-up" type="x">#version 300 es
+precision highp float;uniform sampler2D a;uniform vec2 px,sp;uniform float g;out vec4 o;
+void main(){vec2 u=gl_FragCoord.xy*px;vec4 s=vec4(0);
+  for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)s+=texture(a,u+vec2(x,y)*sp)*float((2-abs(x))*(2-abs(y)));o=s/16.*g;}</script>
+<script id="f-show" type="x">#version 300 es
+precision highp float;uniform sampler2D a,b;uniform vec2 px;uniform float dots,cell,ex;out vec4 o;
+float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec3 tm(vec3 x){x*=.62;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+void main(){vec2 u=gl_FragCoord.xy*px;
+  if(dots>.5){float v=0.;vec2 g=gl_FragCoord.xy/cell,c0=floor(g);
+    for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 c=c0+vec2(x,y);float r=h(c+7.);vec2 s=c+.5+.7*(vec2(h(c+31.),h(c+57.))-.5);
+      float L=dot(texture(a,s*cell*px).rgb,vec3(.3,.5,.2))*ex;float w=pow(clamp(L/2.4,0.,1.),.5);
+      if(w>r*.97+.03)v=max(v,1.-smoothstep(.30+.16*w,.46+.16*w,length(g-s)));}
+    o=vec4(vec3(v*.95),1.);return;}
+  vec3 c=texture(a,u).rgb+texture(b,u).rgb*.085;c=tm(c*ex);
+  c=pow(c,vec3(1./2.2));o=vec4(c+(h(gl_FragCoord.xy)-.5)/255.,1.);}</script>
+
+<script>
+'use strict';{
+const $ = i => document.getElementById(i), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const cv = $('gl'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+const fail = m => { $('fail').textContent = m; $('fail').hidden = false; };
+const okGL = gl && gl.getExtension('EXT_color_buffer_float');
+if (!okGL) fail('This page needs WebGL 2 with floating-point drawing, and this browser or graphics chip does not offer it. Try a recent Chrome, Edge, Firefox or Safari.');
+
+/* ---------- the hole. Units: its mass is 1, so lengths are GM/c2 and times GM/c3 ---------- */
+const HOLES = [
+  { n: 'Cygnus X-1', m: 21, say: 'Cygnus X-1: 21 suns’ worth of mass, about 7,000 light-years away.' },
+  { n: 'Sagittarius A*', m: 4.3e6, say: 'Sagittarius A*, the one at the centre of our galaxy: 4.3 million suns.' },
+  { n: 'M87*', m: 6.5e9, say: 'M87*, the first ever photographed: 6.5 billion suns.' }];
+const SEC = 4.92549e-6, KM = 1.476625, FAR = 26;
+const S = { hole: 1, a: .9, th: 1.4, ph: 0, r: FAR, yaw: 0, pit: 0, mode: 'watch', t: 400, u: 0, v: 0, play: true, shift: true, dots: false, rate: 6 };
+const hor = a => 1 + Math.sqrt(1 - a * a), inner = a => 1 - Math.sqrt(1 - a * a);
+const isco = a => { const z = 1 + Math.cbrt(1 - a * a) * (Math.cbrt(1 + a) + Math.cbrt(1 - a)), y = Math.sqrt(3 * a * a + z * z); return 3 + y - Math.sqrt((3 - z) * (3 + z + 2 * y)); };
+const photon = a => 2 * (1 + Math.cos(2 / 3 * Math.acos(-a)));
+
+/* Kerr–Schild coordinates: smooth across the horizon, so one set of sums works outside and in */
+function kerr(x, y, z, a) {
+  const a2 = a * a, w = x * x + y * y + z * z - a2, D = Math.sqrt(w * w + 4 * a2 * z * z), r2 = Math.max(.5 * (w + D), 1e-9), r = Math.sqrt(r2), R = r2 + a2;
+  return { r, r2, R, D, l: [(r * x + a * y) / R, (r * y - a * x) / R, z / r], f: 2 * r2 * r / (r2 * r2 + a2 * z * z) };
+}
+// s = [t,x,y,z,px,py,pz]; pt never changes
+function deriv(s, pt, a, o) {
+  const x = s[1], y = s[2], z = s[3], px = s[4], py = s[5], pz = s[6], k = kerr(x, y, z, a), { r, r2, R, D, l, f } = k, a2 = a * a;
+  const xp = x * px + y * py, N = r * xp + a * (y * px - x * py), L = l[0] * px + l[1] * py + l[2] * pz - pt, Q = r2 * r2 + a2 * z * z;
+  const gx = r2 * x / (r * D), gy = r2 * y / (r * D), gz = (r2 + a2) * z / (r * D);
+  const fr = 2 * r2 * (3 * Q - 4 * r2 * r2) / (Q * Q), fz = -4 * r2 * r * a2 * z / (Q * Q), lr = xp / R - 2 * r * N / (R * R) - z * pz / r2, h = .5 * L * L, fL = f * L;
+  o[0] = fL - pt; o[1] = px - fL * l[0]; o[2] = py - fL * l[1]; o[3] = pz - fL * l[2];
+  o[4] = h * fr * gx + fL * ((r * px - a * py) / R + lr * gx); o[5] = h * fr * gy + fL * ((r * py + a * px) / R + lr * gy); o[6] = h * (fr * gz + fz) + fL * (pz / r + lr * gz);
+  return r;
+}
+const k1 = new Float64Array(7), k2 = new Float64Array(7), k3 = new Float64Array(7), k4 = new Float64Array(7), tmp = new Float64Array(7);
+function rk4(s, pt, a, h) {
+  deriv(s, pt, a, k1); for (let i = 0; i < 7; i++) tmp[i] = s[i] + .5 * h * k1[i];
+  deriv(tmp, pt, a, k2); for (let i = 0; i < 7; i++) tmp[i] = s[i] + .5 * h * k2[i];
+  deriv(tmp, pt, a, k3); for (let i = 0; i < 7; i++) tmp[i] = s[i] + h * k3[i];
+  deriv(tmp, pt, a, k4); for (let i = 0; i < 7; i++) s[i] += h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
+}
+/* four-vectors [t,x,y,z] */
+const lower = (v, k) => { const s = k.f * (v[0] + k.l[0] * v[1] + k.l[1] * v[2] + k.l[2] * v[3]); return [-v[0] + s, v[1] + s * k.l[0], v[2] + s * k.l[1], v[3] + s * k.l[2]]; };
+const raise = (p, k) => { const s = k.f * (-p[0] + k.l[0] * p[1] + k.l[1] * p[2] + k.l[2] * p[3]); return [-p[0] + s, p[1] - s * k.l[0], p[2] - s * k.l[1], p[3] - s * k.l[2]]; };
+const dot4 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3], ip = (a, b, k) => dot4(a, lower(b, k));
+function frameOf(pos, u, k, yaw, pit) { // an observer's own ruler and clock, by Gram–Schmidt in the curved metric
+  const n = Math.sqrt(-ip(u, u, k)); u = u.map(v => v / n);
+  const L = Math.hypot(...pos), basis = [], add = v => { v = [0, ...v]; let c = ip(v, u, k); v = v.map((q, i) => q + c * u[i]); for (const b of basis) { c = ip(v, b, k); v = v.map((q, i) => q - c * b[i]); } c = Math.sqrt(ip(v, v, k)); basis.push(v.map(q => q / c)); };
+  const f = pos.map(v => -v / L), rt = [f[1], -f[0], 0]; add(f); add([0, 0, 1]); add(rt);
+  const [F, U, R] = basis, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
+  const F1 = F.map((v, i) => cy * v + sy * R[i]), R1 = R.map((v, i) => cy * v - sy * F[i]);
+  return { u, f: F1.map((v, i) => cp * v + sp * U[i]), up: U.map((v, i) => cp * v - sp * F1[i]), rt: R1 };
+}
+
+/* ---------- falling ---------- */
+// time a friend at the start would wait for your light, along the hole's own outgoing rays
+function star(r, a) { const p = hor(a), m = inner(a), d = p - m; return r + (d < 1e-4 ? 0 : 2 * p / d * Math.log(Math.abs(r - p) / 2) - 2 * m / d * Math.log(Math.abs(r - m) / 2 + 1e-12)); }
+function plunge(pos, vel, a, t0, N = 1400) { // vel: coordinate velocity at the start
+  const k = kerr(...pos, a), v = [1, ...vel], q = Math.sqrt(-ip(v, v, k)), p = lower(v.map(c => c / q), k), end = Math.max(.08, inner(a) * 1.03);
+  const s = Float64Array.of(t0, ...pos, p[1], p[2], p[3]), out = []; let tau = 0, r = k.r;
+  for (let i = 0; i < N * 4; i++) {
+    out.push([tau, ...s, r, s[0] + r - 2 * star(r, a)]);
+    const h = .009 * (Math.pow(r, 1.5) + 1.1); if (r <= end) break;
+    for (let j = 0; j < 8 && r > end; j++) { rk4(s, p[0], a, h / 8); tau += h / 8; r = kerr(s[1], s[2], s[3], a).r; }
+  }
+  return { pt: p[0], P: out, end, r0: k.r, clock: Math.sqrt(1 - k.f) };
+}
+const mixRow = (P, i) => { const n = clamp(Math.floor(i), 0, P.length - 2), f = clamp(i - n, 0, 1), a = P[n], b = P[n + 1]; return a.map((v, j) => v + (b[j] - v) * f); };
+const spot = () => [S.r * Math.sin(S.th) * Math.cos(S.ph), S.r * Math.sin(S.th) * Math.sin(S.ph), S.r * Math.cos(S.th)];
+let fall = null, bea = null;
+
+function observer() {
+  if (S.mode === 'fall') {
+    const q = mixRow(fall.P, S.u * (fall.P.length - 1)), pos = [q[2], q[3], q[4]], k = kerr(...pos, S.a);
+    return { pos, k, t: q[1], q, ...frameOf(pos, raise([fall.pt, q[5], q[6], q[7]], k), k, S.yaw, S.pit) };
+  }
+  const pos = spot(), k = kerr(...pos, S.a);
+  return { pos, k, t: S.t, ...frameOf(pos, [1, 0, 0, 0], k, S.yaw, S.pit) };
+}
+const fov = () => { const w = cv.clientWidth / Math.max(cv.clientHeight, 1), base = inVoid() ? .78 : S.mode === 'fall' ? .46 + .3 * Math.min(1, S.u * 2) + .85 * Math.pow(clamp((S.u - .5) / .5, 0, 1), 2) : .46; return w < 1.25 ? base * Math.min(1.55, Math.pow(1.25 / w, .8)) : base; };
+
+/* ---------- one ray on the processor, for the map and its words ---------- */
+function trace(o, nx, ny) {
+  const tf = fov(), asp = cv.clientWidth / cv.clientHeight; let n = [nx * asp * tf, ny * tf, 1]; const L = Math.hypot(...n); n = n.map(v => v / L);
+  const w = o.u.map((v, i) => -v + n[0] * o.rt[i] + n[1] * o.up[i] + n[2] * o.f[i]), p = lower(w, o.k), a = S.a;
+  const s = Float64Array.of(o.t, ...o.pos, p[1], p[2], p[3]), pts = [[...o.pos]], rh = hor(a), ri = isco(a), d = new Float64Array(7), far = Math.max(60, o.k.r * 2);
+  let end = 'hole', dir0 = null, last = null, bend = 0, turn = 0, hit = null, seen = o.k.r > rh ? 1e3 : 0;
+  if (o.k.r <= rh && p[0] * (rh * rh + a * a) + a * (s[1] * p[2] - s[2] * p[1]) <= 0) return { end, pts, bend, turn: 0, hit, E: p[0], shut: true };
+  for (let i = 0; i < 900; i++) {
+    const r = deriv(s, p[0], a, d), v = Math.max(Math.hypot(d[1], d[2], d[3]), 1e-9), pace = Math.max(v, Math.abs(d[0]) * .8), dir = [d[1] / v, d[2] / v, d[3] / v];
+    if (last) bend += Math.acos(clamp(last[0] * dir[0] + last[1] * dir[1] + last[2] * dir[2], -1, 1)); last = dir; dir0 ||= dir;
+    seen = Math.max(seen, r); if (seen > rh * 1.02 && r < rh * 1.004 || s[4] ** 2 + s[5] ** 2 + s[6] ** 2 > 4000 * p[0] ** 2 + 4000 || r < .03) break;
+    if (r > far && s[1] * d[1] + s[2] * d[2] + s[3] * d[3] > 0) { end = 'sky'; break; }
+    const x = [s[1], s[2], s[3]]; rk4(s, p[0], a, (.04 * r + .002) / pace); const y = [s[1], s[2], s[3]];
+    const c = (x[0] * y[0] + x[1] * y[1] + x[2] * y[2]) / Math.hypot(...x) / Math.hypot(...y); turn += Math.acos(clamp(c, -1, 1));
+    if (x[2] * y[2] < 0) { const f = x[2] / (x[2] - y[2]), h = x.map((q, j) => q + (y[j] - q) * f), rc = Math.sqrt(Math.max(h[0] ** 2 + h[1] ** 2 - a * a, 0)); if (rc > ri * 1.05 && rc < OUT * .9) { end = 'disc'; hit = { p: h, r: rc, top: x[2] > 0 }; pts.push(h); break; } }
+    pts.push(y);
+  }
+  return { end, pts, bend: bend * 180 / Math.PI, turn: turn / (2 * Math.PI), hit, E: p[0] };
+}
+const OUT = 15;
+
+/* ---------- graphics ---------- */
+let prog = {}, vao, tex = [], hist = 0, mips = [], W = 0, H = 0, scale = matchMedia('(max-width:860px)').matches ? .6 : .7, frameN = 0, still = 0, beaTex;
+const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; };
+function make(id) {
+  let src = $(id).textContent.trim();
+  if (id === 'f-trace') src = src.replace('float pt;', 'float pt,gshift=1.;\n#define shiftT(d) gshift');
+  if (id === 'f-void') src = src.replace('//LIB', $('f-trace').textContent.match(/float h1\(uvec3[\s\S]*?(?=float gas)/)[0]);
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, $('v').textContent.trim())); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, src)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = [gl.getUniformLocation(p, a.name), a.type]; }
+  return { p, u };
+}
+const target = (w, h) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; };
+function pass(name, dst, un, blend) {
+  const { p, u } = prog[name]; gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null); gl.viewport(0, 0, dst ? dst.w : cv.width, dst ? dst.h : cv.height);
+  blend ? gl.enable(gl.BLEND) : gl.disable(gl.BLEND); if (blend) gl.blendFunc(gl.ONE, gl.ONE);
+  let n = 0; for (const k in un) { const e = u[k]; if (!e) continue; const [l, t] = e, v = un[k];
+    if (t === gl.SAMPLER_2D) { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, v); gl.uniform1i(l, n++); } else if (t === gl.FLOAT) gl.uniform1f(l, v); else if (t === gl.FLOAT_VEC2) gl.uniform2fv(l, v); else if (t === gl.FLOAT_VEC3) gl.uniform3fv(l, v); else gl.uniform4fv(l, v); }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function setup() {
+  for (const i of ['f-trace', 'f-void', 'f-mix', 'f-down', 'f-up', 'f-show']) prog[i] = make(i);
+  vao = gl.createVertexArray(); gl.bindVertexArray(vao); tex = []; mips = []; W = 0;
+  beaTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, beaTex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 1024, 2);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); if (bea) sendBeacon();
+}
+function size() {
+  const dpr = Math.min(devicePixelRatio || 1, 2), cw = Math.max(2, Math.round(cv.clientWidth * dpr)), ch = Math.max(2, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+  const w = Math.max(2, Math.round(cw * scale)), h = Math.max(2, Math.round(ch * scale)); if (w === W && h === H) return;
+  W = w; H = h; for (const t of [...tex, ...mips]) { gl.deleteTexture(t.t); gl.deleteFramebuffer(t.f); }
+  tex = [target(w, h), target(w, h), target(w, h)]; mips = []; for (let i = 1; i < 7; i++) mips.push(target(Math.max(1, w >> i), Math.max(1, h >> i))); still = 0;
+}
+const halton = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+let key = '', place = false;
+function draw(o) {
+  size(); frameN++;
+  const cov = v => { const q = lower(v, o.k); return [q[1], q[2], q[3], q[0]]; }, neg = o.u.map(v => -v), PER = 44 * 64;
+  const k = [o.pos, S.yaw, S.pit, S.a, S.shift, S.dots, W, H].join(); still = k === key ? still + 1 : 0; key = k;
+  const tw = Math.floor(o.t / PER) * PER; // keep the numbers small on the graphics chip
+  if (inVoid()) { const g = gaze(), buf = new Float32Array(20).fill(-99); pulses.forEach((q, i) => buf.set([q[0] - here[0], q[1] - here[1], q[2] - here[2], S.v - q[3]], i * 4)); if (S.play) still = 0;
+    pass('f-void', tex[2], { R: g.rt, U: g.up, F: g.f, O: here, res: [W, H], tanF: fov(), 'pulses[0]': buf, jit: [halton(frameN % 16 + 1, 2) - .5, halton(frameN % 16 + 1, 3) - .5] }); }
+  else pass('f-trace', tex[2], { P0: cov(neg), P1: cov(o.rt), P2: cov(o.up), P3: cov(o.f), X: o.pos, A: S.a, T: o.t - tw + PER, RIN: isco(S.a), ROUT: OUT, RP: hor(S.a), tanF: fov(), shift: S.shift ? 1 : 0,
+    starsOn: S.dots ? 0 : 1, seed: frameN % 97, res: [W, H], jit: [halton(frameN % 16 + 1, 2) - .5, halton(frameN % 16 + 1, 3) - .5], beacon: bea && S.mode === 'watch' ? [1, bea.t0 - tw + PER, bea.t1 - tw + PER] : [0, 0, 1], W: beaTex });
+  pass('f-mix', tex[1 - hist], { a: tex[hist].t, b: tex[2].t, k: place !== (place = inVoid()) ? 1 : still < 1 ? .55 : Math.max(.13, 1 / (still + 1)) }); hist = 1 - hist;
+  const src = tex[hist]; let from = src;
+  for (const m of mips) { pass('f-down', m, { a: from.t, px: [1 / m.w, 1 / m.h] }); from = m; }
+  for (let i = mips.length - 1; i > 0; i--) pass('f-up', mips[i - 1], { a: mips[i].t, px: [1 / mips[i - 1].w, 1 / mips[i - 1].h], sp: [1 / mips[i].w, 1 / mips[i].h], g: 1 }, true);
+  const near = inVoid() ? Math.min(1, (S.v - FADE) / 2) : S.mode === 'fall' ? clamp(Math.pow(o.k.r / 17, .8), .17, 1) * Math.pow(1 - S.v / FADE, 2) : 1;
+  pass('f-show', null, { a: src.t, b: mips[0].t, px: [1 / cv.width, 1 / cv.height], dots: S.dots ? 1 : 0, cell: 2.3 * Math.min(devicePixelRatio || 1, 2), ex: near });
+}
+
+/* ---------- the void: made up, unlike everything before it ---------- */
+const FADE = 3, inVoid = () => S.mode === 'fall' && S.v > FADE; let here = [0, 0, 0], push = 0, pulses = [], sent = 0;
+function enter() { here = [0, 0, 0]; push = 0; pulses = []; sent = 0; S.yaw = S.pit = 0; }
+function gaze() { const cy = Math.cos(S.yaw), sy = Math.sin(S.yaw), cp = Math.cos(S.pit), sp = Math.sin(S.pit); return { f: [sy * cp, sp, cy * cp], rt: [cy, 0, -sy], up: [-sy * sp, cp, -cy * sp] }; }
+function drift(dt) { const g = gaze(), v = .35 + push; push *= Math.exp(-dt * 1.1); here = here.map((q, i) => q + g.f[i] * v * dt); if (!pulses.length && !sent && S.v > FADE + 2) { pulse([.25, .1]); sent = 0; } }
+function pulse(at, own) { const g = gaze(), tf = fov(), a = at[0] * tf * cv.clientWidth / cv.clientHeight, b = at[1] * tf, n = Math.hypot(a, b, 1); pulses.push([...here.map((q, i) => q + 11 * (g.f[i] + a * g.rt[i] + b * g.up[i]) / n), S.v]); if (pulses.length > 5) pulses.shift(); sent++; }
+
+/* ---------- the beacon ---------- */
+function dropBeacon() {
+  const ph = S.ph + 1.45, r = 9.5, z = 3 * (S.th < Math.PI / 2 ? 1 : -1), pos = [r * Math.cos(ph), r * Math.sin(ph), z], v = -.2, me = spot(); // swung against the spin, so it crosses in front of the hole
+  const p = plunge(pos, [-v * Math.sin(ph), v * Math.cos(ph), 0], S.a, S.t - Math.hypot(...pos.map((q, i) => q - me[i])) - 3);
+  const n = p.P.length, t0 = p.P[0][1], t1 = p.P[n - 1][1]; bea = { ...p, t0, t1, seen: 0 }; sendBeacon(); still = 0;
+}
+function sendBeacon() {
+  const { P, pt, t0, t1 } = bea, d = new Float32Array(1024 * 8); let j = 0;
+  for (let i = 0; i < 1024; i++) { const t = t0 + (t1 - t0) * i / 1023; while (j < P.length - 2 && P[j + 1][1] < t) j++;
+    const q = mixRow(P, j + (t - P[j][1]) / (P[j + 1][1] - P[j][1])), k = kerr(q[2], q[3], q[4], S.a), u = raise([pt, q[5], q[6], q[7]], k); d.set([q[2], q[3], q[4], q[0]], i * 4); d.set([u[1], u[2], u[3], u[0]], 4096 + i * 4); }
+  gl.bindTexture(gl.TEXTURE_2D, beaTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, 2, gl.RGBA, gl.FLOAT, d);
+}
+function beaconNow() { // which moment of the beacon's life is reaching us
+  const P = bea.P, me = spot(), rs = 2 * star(S.r, S.a), arr = i => { const q = P[i]; return q[9] + rs + Math.hypot(q[2] - me[0], q[3] - me[1], q[4] - me[2]) - (S.r - q[8]); }; let i = 0; // plus the extra way from off to one side
+  const now = S.t + S.r; while (i < P.length - 2 && P[i + 1][8] > hor(S.a) && arr(i + 1) < now) i++;
+  const f = clamp((now - arr(i)) / Math.max(arr(i + 1) - arr(i), 1e-9), 0, 1), g = (arr(i + 1) - arr(i)) / (P[i + 1][0] - P[i][0]);
+  return { tau: P[i][0] + f * (P[i + 1][0] - P[i][0]), stretch: g * Math.sqrt(1 - 2 / S.r), r: P[i][8], cross: P.find(q => q[8] < hor(S.a))[0], begun: now >= arr(0) };
+}
+
+/* ---------- words ---------- */
+const nice = v => { const p = v >= 100 ? Math.pow(10, Math.floor(Math.log10(v)) - 1) : v >= 10 ? 1 : .1; return (Math.round(v / p) * p).toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 1 : 0 }); };
+const time = s => { s = Math.abs(s); if (s < 1e-3) return nice(s * 1e6) + ' microseconds'; if (s < 1) return nice(s * 1e3) + ' milliseconds'; if (s < 90) return nice(s) + ' seconds'; if (s < 5400) return nice(s / 60) + ' minutes'; if (s < 172800) return nice(s / 3600) + ' hours'; if (s < 86400 * 700) return nice(s / 86400) + ' days'; return nice(s / 3.156e7) + ' years'; };
+const dist = km => km < 1e6 ? nice(km) + ' km' : km < 1e9 ? nice(km / 1e6) + ' million km' : nice(km / 1e9) + ' billion km';
+const M = () => HOLES[S.hole].m;
+const pull = r => 4 * 6.6743e-11 * 1.98847e30 * M() / Math.pow(r * KM * M() * 1000, 3) / 9.81; // head to toe, 2 m, falling straight in
+const pullSay = g => g < .001 ? 'none you’d notice' : g < 1 ? nice(Math.max(g, .1)) + ' g' : g < 1e6 ? nice(g) + ' g' : g < 1e9 ? nice(g / 1e6) + ' million g' : 'over a billion g';
+let words = '';
+function tell(o) {
+  let s, rows; const m = M() * SEC, r = o.k.r, rh = hor(S.a);
+  if (inVoid()) {
+    s = S.v < FADE + 9 ? 'Nothing. No stars, no hole, no way to turn back. Nobody knows what is really here, so this part is imagined.' : 'Click or tap anywhere to send out a pulse of light. Scroll to drift.';
+    rows = [['Your clock', 'still ticking'], ['A friend who stayed sees this after', 'never'], ['Pulses you have sent', String(sent)], ['Answers', 'none']];
+  } else if (S.mode === 'watch') {
+    const x = S.rate * m;
+    s = HOLES[S.hole].say + ' ' + (x > 1.5 ? `One second here is ${time(x)} there.` : `You are seeing it ${nice(1 / x)} times slower than life.`);
+    if (bea) { const b = beaconNow(), sl = b.stretch;
+      s = !b.begun ? 'The beacon is away. Its first light is still on its way to you.' : sl < 2.2 ? 'The beacon flashes steadily by its own clock. Watch the gaps between flashes.' : sl < 12 ? `You now see the beacon’s clock run ${nice(sl)} times slow, and its light is turning red.` : 'The beacon has fallen in, but you will never see it cross. Its last light is stretched into darkness at the edge.'; }
+    rows = [['Across the horizon', dist(2 * rh * KM * M())], ['One lap of the inner edge', time(2 * Math.PI * (Math.pow(isco(S.a), 1.5) + S.a) * m)], ['Your distance', dist(r * KM * M())]];
+    if (bea) { const b = beaconNow(); rows[1] = ['Beacon’s clock, seen here', time(b.tau * m)]; rows[2] = ['It crosses at', time(b.cross * m)]; }
+  } else {
+    const q = o.q, g = pull(r), crossed = r < rh, c = fall.cross, last = fall.P[fall.P.length - 1][0], fr = (q[9] - fall.P[0][9]) * fall.clock * m, dead = g > 50;
+    s = S.u >= .9999 ? (S.a > .12 ? 'The inner horizon. Past here, nobody trusts the equations.' : 'The singularity. The equations end here, and so does your time.')
+      : crossed ? `You crossed the horizon ${time((q[0] - c) * m)} ago. Nothing marked the spot. Every direction you can move now leads inward. Drag to look back at the sky you left.`
+      : r < photon(S.a) + .5 ? 'Here light itself can circle the hole.'
+      : r < isco(S.a) * 1.6 ? 'You are passing the inner edge of the disc. The gas beneath you is moving at a large fraction of the speed of light.'
+      : S.u < .22 ? 'You let go. You feel weightless: falling is the one thing here that takes no effort.' : 'The disc spreads out beneath you as you pick up speed.';
+    if (dead && !crossed) s += r > 8 ? ' The pull on your feet and head already differs by more than a body can take. Imagine a very tough camera.' : ' No body would have survived this far.';
+    rows = [['Your clock', time(q[0] * m)], ['A friend who stayed sees this after', crossed ? 'never' : time(fr)], ['Pull between head and toe', pullSay(g)], crossed ? ['Time you have left', last - q[0] < 1e-6 ? 'none' : time((last - q[0]) * m)] : ['Until you cross', time((c - q[0]) * m)]];
+  }
+  const w = s + rows.join(); if (w === words) return; words = w;
+  if ($('say').textContent !== s) $('say').textContent = s;
+  $('facts').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+}
+
+/* ---------- the map ---------- */
+const map = $('map'), mc = map.getContext('2d'); let aim = null;
+function drawMap(o) {
+  const dpr = Math.min(devicePixelRatio || 1, 2), w = map.clientWidth, h = map.clientHeight; if (map.width !== Math.round(w * dpr)) { map.width = Math.round(w * dpr); map.height = Math.round(h * dpr); }
+  if (inVoid()) { const c = mc, sc = w / 90; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); c.strokeStyle = '#ff7a45'; c.lineWidth = 1.5;
+    for (const q of pulses) { const a = S.v - q[3]; if (a > 14) continue; c.globalAlpha = 1 - a / 14; c.beginPath(); c.arc(w / 2 + (q[0] - here[0]) * sc, h / 2 - (q[2] - here[2]) * sc, a * 5 * sc, 0, 7); c.stroke(); }
+    c.globalAlpha = 1; c.fillStyle = '#f3f5ef'; c.beginPath(); c.arc(w / 2, h / 2, 4.5, 0, 7); c.fill(); c.font = '500 14px "National Park",system-ui,sans-serif'; c.fillText('You', w / 2 - 11, h / 2 - 11);
+    const s = 'There is no map of this place. The rings are your own light, spreading.'; if ($('path').textContent !== s) $('path').textContent = s; $('aim').hidden = true; return; }
+  aim ||= [.02, .2 / fov()]; const c = mc, ray = trace(o, aim[0], aim[1]), rob = Math.max(o.k.r, .5), rh = hor(S.a), span = Math.max(rob + 1, 4), sc = Math.min((w - 30) / (span * 1.62), 60), cx = 16 + span * sc, cy = h * .52;
+  const az = Math.atan2(o.pos[1], o.pos[0]), ex = [Math.cos(az), Math.sin(az)], el = .42, P = p => { const a = p[0] * ex[0] + p[1] * ex[1], b = -p[0] * ex[1] + p[1] * ex[0]; return [cx - a * sc, cy - p[2] * Math.cos(el) * sc + b * Math.sin(el) * sc, b]; };
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const ell = (R, a0, a1) => { c.beginPath(); c.ellipse(cx, cy, R * sc, R * sc * Math.sin(el), 0, a0, a1); };
+  const ring = (a0, a1) => { c.strokeStyle = '#8a9a83'; c.lineWidth = 1; for (let R = isco(S.a); R < OUT; R += Math.max(1.6, 5 / sc)) { c.globalAlpha = .75 * (1 - R / OUT) + .18; ell(R, a0, a1); c.stroke(); } c.globalAlpha = 1; };
+  const line = back => { c.strokeStyle = '#ff7a45'; c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath(); let on = false; for (let i = 1; i < ray.pts.length; i++) { const a = P(ray.pts[i - 1]), b = P(ray.pts[i]); if ((a[2] < 0) !== back) { on = false; continue; } if (!on) c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); on = true; } c.stroke(); };
+  ring(Math.PI, 2 * Math.PI); line(true);
+  c.fillStyle = '#000'; c.strokeStyle = '#f3f5ef'; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, Math.max(rh * sc, 2), 0, 7); c.fill(); c.stroke();
+  ring(0, Math.PI); line(false);
+  const you = P(o.pos), e = ray.pts[ray.pts.length - 1], q = P(e); c.fillStyle = '#f3f5ef'; c.beginPath(); c.arc(you[0], you[1], 4.5, 0, 7); c.fill();
+  c.font = '500 14px "National Park",system-ui,sans-serif'; c.fillText('You', clamp(you[0] - 5, 6, w - 34), you[1] + (o.pos[2] >= 0 ? -11 : 20));
+  if (ray.end === 'disc') { c.fillStyle = '#ff7a45'; c.beginPath(); c.arc(q[0], q[1], 4, 0, 7); c.fill(); }
+  if (bea && S.mode === 'watch') { const b = beaconNow(), i = bea.P.findIndex(v => v[0] >= b.tau), z = P(bea.P[Math.max(i, 0)].slice(2, 5)); c.fillStyle = '#fff'; c.fillRect(z[0] - 3, z[1] - 3, 6, 6); }
+  const deg = Math.round(ray.bend), near = ray.hit && (ray.hit.p[0] * o.pos[0] + ray.hit.p[1] * o.pos[1] > 0), loops = ray.turn > .95;
+  const s = ray.shut ? 'No light can reach you from here. It would have to come from deeper in.' : ray.end === 'hole' ? 'No light comes from here. Traced back, this line ends at the horizon.'
+    : ray.end === 'sky' ? (loops ? `Starlight that went right around the hole before it reached you.` : deg < 3 ? 'Starlight, almost straight to you.' : `Starlight, bent ${deg}° on its way to you.`)
+    : `This light left the ${ray.hit.top ? 'top' : 'underside'} of the disc on the ${near ? 'near' : 'far'} side` + (loops ? ' and circled the hole before it reached you.' : deg < 3 ? ' and came almost straight to you.' : ` and bent ${deg}° on its way to you.`);
+  if ($('path').textContent !== s) $('path').textContent = s;
+  const el2 = $('aim'); el2.style.transform = `translate(${(aim[0] * .5 + .5) * cv.clientWidth}px,${(.5 - aim[1] * .5) * cv.clientHeight}px)`; el2.hidden = false;
+  return ray;
+}
+
+/* ---------- controls ---------- */
+const holesEl = $('holes'); holesEl.innerHTML = HOLES.map((h, i) => `<button type="button" data-i="${i}">${h.n}</button>`).join('');
+function paint() {
+  [...holesEl.children].forEach((b, i) => b.setAttribute('aria-pressed', i === S.hole)); $('spinO').textContent = S.a < .005 ? 'not spinning' : Math.round(S.a * 100) + '% of the limit';
+  $('shift').setAttribute('aria-pressed', S.shift); $('dots').setAttribute('aria-pressed', S.dots); $('hold').setAttribute('aria-pressed', !S.play); $('hold').textContent = S.play ? 'Pause' : 'Play';
+  const f = S.mode === 'fall'; $('fall').textContent = f ? 'Climb back out' : 'Let go'; $('drop').disabled = f; $('drop').textContent = bea && !f ? 'Take it back' : 'Drop a beacon'; $('tripbox').hidden = !f; words = '';
+}
+function begin() {
+  bea = null; const pos = spot(); fall = plunge(pos, [0, 0, 0], S.a, S.t); const n = fall.P.length - 1, at = R => fall.P.findIndex(q => q[8] < R) / n;
+  fall.cross = fall.P.find(q => q[8] < hor(S.a))[0]; S.mode = 'fall'; S.u = S.v = 0; S.play = true; S.yaw = S.pit = 0;
+  $('marks').innerHTML = [[isco(S.a), 'Disc’s inner edge'], [hor(S.a), 'Horizon']].map(([R, t], i) => `<span style="left:calc(7px + ${at(R)} * (100% - 14px))">${t}</span>`).join('');
+  paint();
+  const [a, b] = $('marks').children, flip = e => e.style.cssText += ';transform:translateX(-100%);border-left:0;border-right:2px solid;padding:0 7px 0 0';
+  if (b.getBoundingClientRect().right > cv.clientWidth - 4) { a.hidden = true; flip(b); } else if (b.offsetLeft - a.offsetLeft < a.offsetWidth + 6) flip(a);
+}
+function back() { if (S.mode === 'fall') S.t = fall.P[0][1]; S.mode = 'watch'; S.play = true; S.yaw = S.pit = 0; fall = null; paint(); }
+$('fall').onclick = () => S.mode === 'fall' ? back() : begin();
+$('drop').onclick = () => { bea ? bea = null : (dropBeacon(), S.play = true); still = 0; paint(); };
+holesEl.onclick = e => { const b = e.target.closest('button'); if (b) { S.hole = +b.dataset.i; paint(); } };
+$('spin').oninput = e => { S.a = +e.target.value; if (S.mode === 'fall') { const u = S.u, p = S.play; S.t = fall.P[0][1]; S.mode = 'watch'; begin(); S.u = u; S.play = p; } else if (bea) dropBeacon(); paint(); };
+$('shift').onclick = () => { S.shift = !S.shift; paint(); }; $('dots').onclick = () => { S.dots = !S.dots; paint(); };
+const toggle = () => { S.play = !S.play; paint(); }; $('hold').onclick = toggle;
+// the fall waits while you hold the timeline, then carries on from where you let go
+let held = false; $('trip').onpointerdown = () => { held = true; }; for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, () => { held = false; });
+$('trip').oninput = e => { S.u = e.target.value / 1000; S.v = 0; words = ''; };
+$('about').onclick = () => $('info').showModal(); $('shut').onclick = () => $('info').close(); $('info').onclick = e => { if (e.target === $('info')) $('info').close(); };
+const steer = (dx, dy) => { if (S.mode === 'fall') { S.yaw -= dx * .0034; S.pit = clamp(S.pit + dy * .0034, -1.5, 1.5); } else { S.ph -= dx * .005; S.th = clamp(S.th - dy * .004, .06, Math.PI - .06); } };
+const zoom = f => { if (inVoid()) push = clamp(push - Math.log(f) * 14, -7, 7); else if (S.mode === 'watch') S.r = clamp(S.r * f, 7, 60); };
+const ptr = new Map(); let pinch = 0, went = 0, spinning = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1;
+const toAim = e => { const b = cv.getBoundingClientRect(); aim = [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; };
+cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch {} ptr.set(e.pointerId, [e.clientX, e.clientY]); toAim(e); spinning = 0; went = ptr.size > 1 ? 99 : 0; });
+cv.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') toAim(e); return; } const dx = e.clientX - p[0], dy = e.clientY - p[1]; went += Math.hypot(dx, dy); ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d); pinch = d; } else { steer(dx, dy); if (e.pointerType === 'mouse') toAim(e); } });
+cv.addEventListener('pointerup', e => { if (inVoid() && went < 8 && ptr.has(e.pointerId)) { toAim(e); pulse(aim); } });
+for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => { ptr.delete(e.pointerId); pinch = 0; });
+cv.addEventListener('wheel', e => { e.preventDefault(); spinning = 0; zoom(Math.exp(clamp(e.deltaY, -120, 120) * .0011)); }, { passive: false });
+addEventListener('keydown', e => { if ($('info').open || e.ctrlKey || e.metaKey || e.altKey) return; const on = document.activeElement, free = on === document.body || on === cv;
+  if (e.key === ' ' && free) { e.preventDefault(); toggle(); } if (!free) return; const d = { ArrowLeft: [24, 0], ArrowRight: [-24, 0], ArrowUp: [0, 24], ArrowDown: [0, -24] }[e.key]; if (d) { e.preventDefault(); spinning = 0; steer(...d); } if (e.key === 'Enter' && inVoid()) pulse([0, 0]); if (e.key === '+' || e.key === '=') zoom(.92); if (e.key === '-') zoom(1.08); });
+
+/* ---------- the loop ---------- */
+let was = 0, slow = 0, count = 0, lost = false;
+function step(now) {
+  const raw = now - (was || now), dt = clamp(raw, 0, 60) / 1000; was = now;
+  if (S.play) { if (S.mode === 'fall') { if (held); else if (S.u < 1) S.u = Math.min(1, S.u + dt / 46); else { if (!S.v) enter(); S.v += dt; drift(dt); } } else { S.t += dt * S.rate; if (spinning) S.ph += dt * .012; } }
+  if (S.mode === 'fall' && !held) $('trip').value = Math.round(S.u * 1000);
+  const o = observer(); draw(o); tell(o); if (count % 2 === 0) drawMap(o); count++;
+  if (raw > 0 && raw < 200) { slow = slow * .95 + raw * .05; if (count % 50 === 0 && slow > 22 && scale > .36) { scale = Math.max(.36, scale * .86); slow = 16; } }
+  return o;
+}
+const loop = t => { if (!lost) step(t); requestAnimationFrame(loop); };
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; }); cv.addEventListener('webglcontextrestored', () => { gl.getExtension('EXT_color_buffer_float'); setup(); lost = false; });
+paint();
+if (okGL) { try { setup(); if (!spinning) S.play = false; paint(); requestAnimationFrame(loop); } catch (e) { fail('The graphics chip could not run this page.'); console.error(e); } }
+window.hole = { S, step, pulse, FADE, get here() { return here; }, get pulses() { return pulses; }, trace, observer, plunge, kerr, deriv, rk4, lower, raise, ip, isco, hor, photon, inner, fov, gl, beaconNow, drawMap, get fall() { return fall; }, get bea() { return bea; }, get scale() { return scale; }, set scale(v) { scale = v; }, set aim(v) { aim = v; } }; // handy from the console
+}
+</script>
+</body>
+</html>

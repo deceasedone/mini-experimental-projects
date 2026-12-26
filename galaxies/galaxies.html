@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>When galaxies collide</title>
+<meta name="claude:search" content="A 3D galaxy collision simulator. Up to a million stars swirl on a black sky as two spiral galaxies fall together, throw out long tails and merge. Pick a real encounter such as Andromeda and the Milky Way, the Antennae, the Whirlpool or the Cartwheel, change the pass, run time backwards, and switch to the night sky seen from a planet inside. Also: space simulator, astronomy toy, N-body.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400..700&display=swap">
+<style>
+:root{color-scheme:light;--slip:#dfe4e3;--slip2:#c9d1d0;--ink:#15191c;--mid:#4b565b;--rose:#c42a5c;--sky:#f1efe9;--dim:#b4b8bb;--face:Epilogue,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:#000;color:var(--ink);font:15px/1.4 var(--face);overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto;-webkit-user-select:none;user-select:none}
+#stage{position:relative;overflow:hidden;background:#000}
+#stage.neg{background:#dfe0dc}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+.head{position:absolute;left:28px;top:26px;width:min(400px,calc(100% - 56px));color:var(--sky);pointer-events:none;text-shadow:0 0 14px #000,0 0 4px #000}
+.neg .head,.neg #you{color:var(--ink);text-shadow:0 0 10px #dfe0dc}
+h1{font:700 40px/1.02 var(--face);letter-spacing:-.035em;margin:0 0 12px}
+#say{margin:0;font-size:17px;line-height:1.45;min-height:5.8em;text-wrap:pretty}
+#you{position:absolute;left:0;top:0;color:var(--sky);font-weight:600;pointer-events:none;white-space:nowrap;text-shadow:0 0 6px #000,0 0 3px #000;display:flex;align-items:center;gap:7px;will-change:transform}
+#you i{width:15px;height:15px;border-radius:50%;border:2px solid #ff7fa6;margin-left:-7.5px}
+.neg #you i{border-color:var(--rose)}
+.view{position:absolute;right:28px;top:26px;display:flex;gap:4px;background:var(--slip);padding:4px;border-radius:9px}
+.dock{background:var(--slip);padding:14px 28px 16px;display:grid;gap:12px;z-index:2}
+.row{display:flex;gap:12px 28px;align-items:center;flex-wrap:wrap}
+button{font:600 15px/1 var(--face);color:var(--ink);background:none;border:0;border-radius:6px;padding:3px 14px 0;min-height:44px;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--slip2)}
+button[aria-pressed=true]{background:var(--ink);color:var(--slip)}
+:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+.set{display:flex;gap:2px;flex-wrap:wrap}
+#enc{margin-left:-14px}
+.sl{display:grid;grid-template-columns:auto auto;flex:1 1 130px;max-width:210px;font-weight:600}
+.sl output{text-align:right;color:var(--mid);font-weight:400;font-variant-numeric:tabular-nums}
+.sl input{grid-column:1/-1}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:26px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--ink)}
+input[type=range]::-moz-range-track{height:2px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:22px;border-radius:3px;background:var(--ink);margin-top:-10px;border:0}
+input[type=range]::-moz-range-thumb{width:12px;height:22px;border-radius:3px;background:var(--ink);border:0}
+.time{flex-wrap:nowrap;gap:12px 16px}
+#play{background:var(--rose);color:#fff;width:92px;flex:none}
+#play:hover{background:#a81f4c}
+.track{flex:1;position:relative;height:64px}
+.track canvas{position:absolute;inset:0;width:100%;height:100%}
+.track input{position:absolute;inset:0;height:64px}
+.track input::-webkit-slider-runnable-track{background:none;height:64px}
+.track input::-moz-range-track{background:none;height:64px}
+.track input::-webkit-slider-thumb{width:3px;height:64px;margin:0;border-radius:0;background:var(--rose)}
+.track input::-moz-range-thumb{width:3px;height:64px;border-radius:0;background:var(--rose)}
+#fail{position:absolute;inset:0;display:none;place-content:center;text-align:center;padding:24px;font-size:17px;color:var(--sky);background:#000}
+dialog{border:0;border-radius:8px;background:#f4f6f5;color:var(--ink);max-width:620px;padding:28px 30px;font-size:16px;line-height:1.55;user-select:text;-webkit-user-select:text}
+dialog::backdrop{background:#000b}
+dialog h2{font:700 26px/1.1 var(--face);letter-spacing:-.02em;margin:0 0 12px}
+dialog p{margin:0 0 12px}dialog a{color:var(--rose)}
+dialog button{background:var(--ink);color:#fff}
+@media(max-width:1340px){#enc{flex:1 0 100%}.sl{max-width:none}.dock{gap:8px}}
+@media(max-width:1000px){.dock{padding:10px 16px 12px}.head{left:18px;top:18px}.view{right:18px;top:18px}h1{font-size:32px}.head{width:min(340px,58%)}#say{font-size:16px}}
+@media(max-width:700px){
+  h1{font-size:27px;margin-bottom:8px}.head{width:auto;right:18px}#say{font-size:15px;min-height:0;max-width:34em}
+  .view{top:auto;bottom:12px;right:12px}.dock{gap:6px}.row{gap:4px 18px}
+  #enc{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:0 6px}#enc button{flex:none;padding:3px 10px 0}
+  .sl{flex:1 1 40%;max-width:none;font-size:14px}
+  .time{flex-wrap:wrap;gap:6px}.track{order:-1;flex:1 0 100%;height:54px}.track input,.track input::-webkit-slider-runnable-track,.track input::-webkit-slider-thumb{height:54px}
+  #play{width:66px;padding:3px 0 0}#speed{flex:1;flex-wrap:nowrap}#speed button{flex:1 1 auto;padding:3px 7px 0;font-size:14px}#neg,#about{padding:3px 7px 0;font-size:14px}#enc{scrollbar-width:none}.sl output{font-size:13px;white-space:nowrap}.time{gap:6px 4px}
+}
+@media(max-height:620px){h1{font-size:28px}.dock{gap:4px;padding-block:6px}.track{height:50px}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="gl" tabindex="0" aria-label="Two galaxies of stars. Drag or use the arrow keys to look around, plus and minus zoom, click a star to live there."></canvas>
+  <div id="you" hidden><i></i><span>You are here</span></div>
+  <div class="head"><h1>When galaxies collide</h1><p id="say" role="status"></p></div>
+  <div class="view" id="view" role="group" aria-label="Viewpoint"></div>
+  <div id="fail"></div>
+</main>
+<section class="dock" aria-label="Controls">
+  <div class="row">
+    <div class="set" id="enc" role="group" aria-label="Encounter"></div>
+    <label class="sl">Closest pass<output id="o-rp"></output><input type="range" id="rp" min="1" max="70" step="1"></label>
+    <label class="sl">Visitor’s mass<output id="o-mass"></output><input type="range" id="mass" min=".1" max="1.6" step=".05"></label>
+    <label class="sl">Our spin<output id="o-tilt"></output><input type="range" id="tilt" min="0" max="180" step="5"></label>
+    <label class="sl">Visitor’s spin<output id="o-tilt2"></output><input type="range" id="tilt2" min="0" max="180" step="5"></label>
+  </div>
+  <div class="row time">
+    <button id="play" type="button">Pause</button>
+    <div class="track"><canvas id="curve"></canvas><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Move through time"></div>
+    <div class="set" id="speed" role="group" aria-label="Speed"></div>
+    <button id="neg" type="button" aria-pressed="false">Negative</button>
+    <button id="about" type="button" aria-label="How it works">?</button>
+  </div>
+</section>
+<dialog id="info" aria-labelledby="it">
+  <h2 id="it">How it works</h2>
+  <p>Each galaxy is a halo of dark matter with stars and gas at its centre. Every star you see is pulled by both, one million years at a step. The long tails, bridges and shells are not drawn in: they are what gravity does to a spinning disc.</p>
+  <p>Spin matters most. A disc turning the same way as the visitor passes throws out long tails. Turn it against the pass and it barely reacts. Alar and Juri Toomre showed this in 1972 with only a hundred or so points per galaxy; the Antennae, Whirlpool and Mice here are set up in the spirit of their recipes.</p>
+  <p>Stars feel the galaxies but not each other, so this is a faithful picture of tails and rings, and a rougher one of the final merged core. Spiral arms, dust, and the pink glow of star birth are painted from where the stars are, not simulated.</p>
+  <p>Andromeda is not certain to hit us. <a href="https://www.nature.com/articles/s41550-025-02563-1" target="_blank" rel="noopener">A 2025 study in Nature Astronomy</a> puts a merger within 10 billion years at about even odds. This page shows the version where it does.</p>
+  <p>Time really does run backwards here; nothing is recorded. The scattered stars fall back into their spirals because each step can be undone. After six billion years there and back, a typical star lands within about 90 light-years of where it began.</p>
+  <p>Drag to look around, scroll to zoom, click any star to live there. Keys: Space pauses, N switches to the night sky, arrows look around.</p>
+  <button type="button" id="closeinfo">Close</button>
+</dialog>
+
+<script type="x-shader" id="v-quad">#version 300 es
+void main(){gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0,1);}
+</script>
+
+<script type="x-shader" id="f-step">#version 300 es
+// Kick, drift, kick. The galaxies' own paths are known in advance, so every step can be undone.
+precision highp float;precision highp sampler2D;
+uniform sampler2D tP,tV;uniform int n;uniform float h;uniform vec3 A[9],B[9];uniform vec4 mA,mB; // GM halo, scale, GM stars, scale
+layout(location=0)out vec4 oP;layout(location=1)out vec4 oV;
+vec3 pull(vec3 d,vec4 m){float r=sqrt(dot(d,d)+.04),a=r+m.y,b=r+m.w;return d*((m.x/(a*a)+m.z/(b*b))/r);}
+void main(){
+  ivec2 q=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(tP,q,0),v=texelFetch(tV,q,0);
+  for(int i=0;i<n;i++){
+    v.xyz+=.5*h*(pull(A[i]-p.xyz,mA)+pull(B[i]-p.xyz,mB));
+    p.xyz+=h*v.xyz;
+    v.xyz+=.5*h*(pull(A[i+1]-p.xyz,mA)+pull(B[i+1]-p.xyz,mB));
+  }
+  oP=p;oV=v;
+}
+</script>
+
+<script type="x-shader" id="v-star">#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;
+uniform sampler2D tP,tS;uniform int W;
+uniform vec3 eye,R,U,F;uniform float f,asp,H,dpr,gain,soft,t,burst,young,maxPx;
+uniform vec3 C[2],X[2],Y[2],Z[2];uniform float sz[2];
+uniform int home;                      // which galaxy's dust the eye sits in, or -1
+out vec3 vC;
+float hash(float n){return fract(sin(n*12.9898)*43758.5453);}
+void main(){
+  ivec2 q=ivec2(gl_VertexID%W,gl_VertexID/W);
+  vec3 p=texelFetch(tP,q,0).xyz;vec4 s=texelFetch(tS,q,0); // first radius, kind, light, galaxy
+  int g=int(s.w);vec3 d=p-C[g],l=vec3(dot(d,X[g]),dot(d,Y[g]),dot(d,Z[g]));
+  float r=length(l.xy),k=s.y,sc=sz[g],id=float(gl_VertexID);
+  // spiral wave: lights up stars passing through it while the disc is still a disc
+  float off=(length(l)-s.x)/(.22*s.x+.8),calm=exp(-off*off)*exp(-pow(l.z/(1.1*sc),2.));
+  float ph=2.*(atan(l.y,l.x)+log(max(r,.4)/sc)/.27-t*24.*(g==0?1.:.9))+(g==0?0.:1.7);
+  float wob=1.3*sin(r/sc*1.7+float(g)*2.)+.8*sin(atan(l.y,l.x)*3.+r*.9);
+  float arm=pow(.5+.5*cos(ph+wob*.45),3.)*smoothstep(1.6*sc,3.8*sc,r);
+  vec3 c;float L=s.z;
+  float h1=hash(id*.731);
+  if(k<.5){c=mix(vec3(1.,.72,.44),vec3(1.,.88,.70),h1);L*=.62+.5*arm*calm;}
+  else if(k<1.5){c=mix(vec3(.42,.60,1.),vec3(.78,.87,1.),h1);L*=(mix(.8,.22+3.6*arm,calm)+burst*1.3*h1)*young;}
+  else if(k<2.5){c=mix(vec3(1.,.66,.36),vec3(1.,.82,.58),h1);L*=.9;}
+  else{c=vec3(1.,.25,.40);L*=(mix(.35,3.2*arm*arm,calm)+burst*2.6)*young*young*1.5;}
+  // dust: dims and reddens what lies behind a disc
+  vec3 e=p-eye;float D=length(e);vec3 dir=e/D;
+  float ct=dot(dir,Z[g]),dust=exp(-r/(5.*sc))*smoothstep(.5*sc,2.2*sc,r)*(.45+1.5*pow(.5+.5*cos(ph+wob*.45+.95),2.));
+  float behind=.5+.5*clamp(l.z*sign(ct)/(.12*sc),-1.,1.);
+  float tau=calm*dust*behind*.55/max(abs(ct),.13);
+  if(home>=0){ // inside a disc: path length through its thin dust layer
+    vec3 zz=Z[home];float zp=abs(dot(e,zz))/.13,path=min(D,11.)*(1.-exp(-zp))/max(zp,.001);
+    float n=.65+.55*sin(dot(dir,X[home])*17.+3.*sin(dot(dir,zz)*31.))*sin(dot(dir,Y[home])*13.+2.*sin(dot(dir,zz)*23.+1.));
+    tau=path*1.05*n*young;
+  }
+  c*=exp(-tau*(home>=0?vec3(.92,1.,1.12):vec3(.75,1.,1.35)));
+  if(home>=0)c=mix(c,vec3(dot(c,vec3(.33))),.38);
+  float w=dot(e,F);
+  if(w<.05){gl_Position=vec4(2,2,2,1);gl_PointSize=1.;vC=vec3(0);return;}
+  gl_Position=vec4(dot(e,R)*f/asp,dot(e,U)*f,0,w);
+  float scale=f*H*.5,phys=(k>2.5?.16:k>1.5?.13:.10)*(.7+.9*h1)*2.*scale/w;
+  float px=clamp(phys,1.35*dpr,maxPx);
+  if(home>=0){ // from inside: most are pinpoints, one in nine a wide soft star cloud
+    float h2=hash(id*.317+4.);
+    if(h2<.11){px=clamp(.42*(.6+h1)*2.*scale/w,6.*dpr,maxPx);L*=3.4/max(1.,L*.5)*smoothstep(1.2,7.,w);}
+    else{px=(1.15+.5*h1*h1)*dpr;L*=.62*smoothstep(-.5,2.5,w);}
+  }
+  gl_PointSize=px*1.6;
+  vC=c*L*gain*(scale*scale)/((w*w+soft*soft)*px*px);
+}
+</script>
+<script type="x-shader" id="f-star">#version 300 es
+precision highp float;in vec3 vC;out vec4 o;
+void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;o=vec4(vC*(exp(-r*3.6)-.027),1);}
+</script>
+
+<script type="x-shader" id="v-far">#version 300 es
+// Fixed background: faint foreground stars and very distant galaxies.
+precision highp float;uniform vec3 R,U,F;uniform float f,asp,dpr,amp;uniform int count;out vec3 vC;out vec3 vE;
+float h(float n){return fract(sin(n*78.233+1.3)*43758.5453);}
+void main(){
+  float i=float(gl_VertexID),z=h(i)*2.-1.,a=h(i+.37)*6.2832,s=sqrt(1.-z*z);vec3 d=vec3(s*cos(a),s*sin(a),z);
+  float w=dot(d,F);gl_Position=vec4(dot(d,R)*f/asp,dot(d,U)*f,0,w);if(w<=0.)gl_Position=vec4(2,2,2,1);
+  float m=pow(h(i+.71),9.),far=step(h(i+.11),.10);
+  gl_PointSize=(far>.5?3.5+5.*h(i+.5):1.6+2.6*m)*dpr;
+  vC=mix(vec3(1.,.80,.62),vec3(.72,.83,1.),h(i+.9))*(far>.5?.05:.06+1.5*m)*amp;vE=vec3(far,h(i+.6)*3.14,.25+.7*h(i+.3));
+}
+</script>
+<script type="x-shader" id="f-far">#version 300 es
+precision highp float;in vec3 vC;in vec3 vE;out vec4 o;
+void main(){vec2 p=gl_PointCoord*2.-1.;if(vE.x>.5){float c=cos(vE.y),s=sin(vE.y);p=vec2(c*p.x-s*p.y,(s*p.x+c*p.y)/vE.z);}
+  float r=dot(p,p);if(r>1.)discard;o=vec4(vC*(exp(-r*4.)-.018),1);}
+</script>
+
+<script type="x-shader" id="v-path">#version 300 es
+precision highp float;in vec4 a;uniform vec3 eye,R,U,F;uniform float f,asp;out float vA;
+void main(){vec3 e=a.xyz-eye;gl_Position=vec4(dot(e,R)*f/asp,dot(e,U)*f,0,dot(e,F));vA=a.w;}
+</script>
+<script type="x-shader" id="f-path">#version 300 es
+precision highp float;in float vA;uniform float amp;out vec4 o;void main(){o=vec4(vec3(1.,.22,.46)*vA*vA*amp,1);}
+</script>
+
+<script type="x-shader" id="f-down">#version 300 es
+precision highp float;uniform sampler2D s;uniform vec2 px;out vec4 o;
+void main(){vec2 u=gl_FragCoord.xy*px*2.;vec4 c=vec4(0);
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){float w=(i==0?2.:1.)*(j==0?2.:1.);c+=w*min(texture(s,u+vec2(i,j)*px*1.5),60.);}
+  o=c/16.;}
+</script>
+<script type="x-shader" id="f-up">#version 300 es
+precision highp float;uniform sampler2D s;uniform vec2 px,out1;uniform float w;out vec4 o;
+void main(){vec2 u=gl_FragCoord.xy*out1;vec4 c=vec4(0);
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){float g=(i==0?2.:1.)*(j==0?2.:1.);c+=g*texture(s,u+vec2(i,j)*px);}
+  o=vec4(c.rgb/16.*w,1);}
+</script>
+
+<script type="x-shader" id="f-show">#version 300 es
+precision highp float;
+uniform sampler2D hdr,bloom;uniform vec2 px;uniform float neg,sky,f,asp,gm,seed;
+uniform vec3 R,U,F,E,N,Z;out vec4 o;
+float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float vn(float x){float i=floor(x),t=x-i;t=t*t*(3.-2.*t);return mix(hash(vec2(i,1.)),hash(vec2(i+1.,1.)),t);}
+void main(){
+  vec2 u=gl_FragCoord.xy*px,p=(u*2.-1.)*vec2(asp,1.);
+  vec3 b=texture(bloom,u).rgb,c=texture(hdr,u).rgb*.80+b*.20;
+  float ground=0.;vec3 air=vec3(0);
+  if(sky>.5){
+    vec3 d=normalize(F*f+R*p.x+U*p.y);float al=asin(clamp(dot(d,Z),-1.,1.)),az=atan(dot(d,E),dot(d,N));
+    float rg=.012+.05*vn(az*3.1+9.)+.022*vn(az*9.+2.)+.006*vn(az*41.);
+    float w=1.3*px.y/f*1.5;
+    ground=smoothstep(rg+w,rg-w,al);
+    // a small observatory on the ridge
+    float x=az-.62,base=.034+.05*vn(.62*3.1+9.)+.022*vn(.62*9.+2.);vec2 q=vec2(x,al-base);
+    float dome=length(q)-.034,wall=max(abs(q.x)-.031,abs(q.y+.03)-.034);
+    float slit=max(abs(q.x+.011)-.0028,-q.y+.010);
+    float ob=min(max(dome,-q.y),wall);ob=max(ob,-slit);
+    ground=max(ground,smoothstep(w,-w,ob));
+    c*=1.-exp(-max(al,0.)*8.);
+    air=vec3(.0065,.0075,.0095)+vec3(.030,.026,.020)*exp(-max(al,0.)*7.)+dot(b,vec3(.33))*vec3(.02);
+    c+=air;
+  }
+  // stretch by brightness, not by channel, so colours survive (after Lupton et al. 2004)
+  float I=dot(c,vec3(.3,.5,.2))+1e-6,Q=34.,s=log(1.+Q*gm*I)/log(1.+Q*7.);
+  vec3 r=c/I;r=max(mix(vec3(dot(r,vec3(.3,.5,.2))),r,1.22),0.);
+  vec3 v=r*s;float mx=max(v.r,max(v.g,v.b));if(mx>1.)v=mix(v/mx,vec3(1),min(.75,(mx-1.)*.6));
+  v=pow(clamp(v,0.,1.),vec3(.86));
+  if(ground>0.)v=mix(v,vec3(.010,.011,.014),ground);
+  float gr=(hash(gl_FragCoord.xy+seed)-.5);
+  if(neg>.5){float l=dot(v,vec3(.32,.5,.18));v=vec3(.875,.88,.862)*(1.-.94*pow(l,.8))+gr*.035;}
+  else v+=gr*.012;
+  o=vec4(v,1);
+}
+</script>
+
+<script>
+'use strict';
+{
+const $ = id => document.getElementById(id), canvas = $('gl');
+const fail = t => { $('fail').style.display = 'grid'; $('fail').textContent = t; };
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+if (!gl) fail('This page needs WebGL 2. Turn on hardware acceleration in your browser settings, then reload.');
+else if (!gl.getExtension('EXT_color_buffer_float')) fail('This graphics chip cannot store star positions in textures. Try a desktop browser.');
+else start();
+
+function start() {
+/* ───────── units: kiloparsecs, billions of years, 10¹⁰ suns ───────── */
+const G = 44985, DT = .001, LY = 3.2616, KMS = 1.02271;
+const small = Math.min(innerWidth, innerHeight) < 600, W = small ? 512 : 1024, HH = small ? 512 : 1024, COUNT = W * HH;
+
+/* ───────── small vector kit ───────── */
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), mul = (a, k) => a.map(x => x * k);
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(a[0], a[1], a[2]), nrm = a => mul(a, 1 / (len(a) || 1));
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], lerp = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const random = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+/* ───────── encounters ───────── */
+const ENC = [
+  { id: 'andromeda', name: 'Andromeda and us', we: 'the Milky Way', they: 'Andromeda', real: true, vt: 17, mass: 1.4, tilt: 60, arg: -25, tilt2: 75, arg2: 110, end: 7.6, yaw: 0, pitch: .42 },
+  { id: 'antennae', name: 'Antennae', we: 'the first galaxy', they: 'the other galaxy', rp: 14, mass: 1, tilt: 60, arg: -30, tilt2: 60, arg2: 150, e: .93, back: .45, end: 2.2, yaw: 1.2, pitch: 1.25 },
+  { id: 'whirlpool', name: 'Whirlpool', we: 'the Whirlpool', they: 'the small companion', rp: 21, mass: .35, tilt: 20, arg: -15, tilt2: 70, arg2: 40, e: .80, back: .4, end: 1.8, yaw: .4, pitch: 1.32 },
+  { id: 'cartwheel', name: 'Cartwheel', we: 'the big spiral', they: 'the intruder', rp: 1, mass: .55, tilt: 0, arg: 0, tilt2: 40, arg2: 0, e: 1, back: .22, end: 1.3, drag: .16, axial: true, yaw: .9, pitch: 1.3 },
+  { id: 'mice', name: 'Mice', we: 'the first mouse', they: 'the second mouse', rp: 20, mass: 1, tilt: 15, arg: -90, tilt2: 60, arg2: -90, e: .92, back: .4, end: 2.4, yaw: -.6, pitch: .85 }];
+const galaxy = m => ({ m, s: m ** .38, halo: 110 * m, ah: 28 * m ** .38, star: 6 * m, as: 2.6 * m ** .38 });
+const S = { enc: 0, rp: 20, mass: 1.4, tilt: 60, tilt2: 75, speed: 1, playing: true, sky: false, neg: false };
+let E = ENC[0], g1 = galaxy(1), g2 = galaxy(1.4);
+
+// pull of galaxy g at offset d (towards its centre)
+function pull(d, g) { const r = Math.sqrt(dot(d, d) + .04), a = r + g.ah, b = r + g.as; return mul(d, G * (g.halo / (a * a) + g.star / (b * b)) / r); }
+const phi = (r, g) => G * (g.halo / (r + g.ah) + g.star / (r + g.as));
+// drag on a body of mass M moving through g's halo (Chandrasekhar)
+function drag(d, v, g, M) {
+  const r = Math.sqrt(dot(d, d) + 1), s = len(v) + 1e-6, rho = g.halo * g.ah / (6.2832 * r * (r + g.ah) ** 3), sig = Math.sqrt(G * g.halo * r / (r + g.ah) ** 2 / 2) + 30, x = s / (1.4142 * sig);
+  const t = 1 / (1 + .3275911 * x), erf = 1 - (.254829592 * t - .284496736 * t * t + 1.421413741 * t ** 3 - 1.453152027 * t ** 4 + 1.061405429 * t ** 5) * Math.exp(-x * x);
+  return 12.566 * G * G * M * rho * (E.drag ?? .42) * Math.max(0, erf - 1.12838 * x * Math.exp(-x * x)) / (s * s * s);
+}
+let c1, c2, NS = 0, sepMax = 1, events = [], t0 = 0;
+function fly(p1, v1, p2, v2, n, dt, friction, out) {
+  let d = sub(p2, p1);
+  for (let i = 0; i <= n; i++) {
+    if (out) { out[0].set(p1, i * 3); out[1].set(p2, i * 3); }
+    let a1 = pull(d, g2), a2 = pull(mul(d, -1), g1);
+    v1 = add(v1, a1, dt / 2); v2 = add(v2, a2, dt / 2); p1 = add(p1, v1, dt); p2 = add(p2, v2, dt); d = sub(p2, p1);
+    a1 = pull(d, g2); a2 = pull(mul(d, -1), g1); v1 = add(v1, a1, dt / 2); v2 = add(v2, a2, dt / 2);
+    if (friction) { // shared so total momentum is kept
+      const v = sub(v2, v1), mu = g1.m * g2.m / (g1.m + g2.m), kf = drag(d, v, g1, 60 * g2.m) + drag(d, v, g2, 60 * g1.m), dv = mul(v, Math.exp(-kf * dt) - 1);
+      v1 = add(v1, dv, -mu / g1.m); v2 = add(v2, dv, mu / g2.m);
+    }
+  }
+  return [p1, v1, p2, v2];
+}
+const split = (r, v) => { const a = g2.m / (g1.m + g2.m); return [mul(r, -a), mul(v, -a), mul(r, 1 - a), mul(v, 1 - a)]; };
+function perigee(vt) { // closest approach of the real approach orbit for a given sideways speed
+  let s = split([780, 0, 0], [-110 * KMS, vt * KMS, 0]), best = 1e9;
+  for (let i = 0; i < 900; i++) { s = fly(...s, 7, .001 * 1, 0); const r = len(sub(s[2], s[0])); if (r > best) return best; best = r; }
+  return best;
+}
+function plan() { // the galaxies' paths for the whole run
+  g1 = galaxy(1); g2 = galaxy(S.mass);
+  let s;
+  if (E.real) {
+    if (S.vt === null) { let a = 0, b = 90; for (let i = 0; i < 14; i++) { const m = (a + b) / 2; perigee(m) < S.rp ? a = m : b = m; } S.vt = (a + b) / 2; }
+    s = split([780, 0, 0], [-110 * KMS, S.vt * KMS, 0]); NS = Math.round(E.end / DT); t0 = 0;
+  } else {
+    const rp = S.rp, vp = Math.sqrt(2 * (phi(rp, g1) + phi(rp, g2))) * Math.sqrt(E.e);
+    s = E.axial ? split([rp, 0, 0], [0, 0, -vp]) : split([rp, 0, 0], [0, vp, 0]);
+    const nb = Math.round(E.back / DT);
+    s = fly(s[0], mul(s[1], -1), s[2], mul(s[3], -1), nb - 1, DT, 0); s[1] = mul(s[1], -1); s[3] = mul(s[3], -1);
+    NS = Math.round((E.back + E.end) / DT); t0 = -E.back;
+  }
+  c1 = new Float32Array((NS + 1) * 3); c2 = new Float32Array((NS + 1) * 3);
+  fly(...s, NS, DT, 1, [c1, c2]);
+  start1 = s; events = []; sepMax = 0;
+  let a = 1e9, b = 1e9, merged = false;
+  for (let i = 0; i <= NS; i++) { const d = sep(i); sepMax = Math.max(sepMax, d);
+    if (i > 1 && b < a && d >= b && b < 160 && !merged && events.filter(e => e.k === 'pass').length < 5) events.push({ i: i - 1, k: 'pass', d: b });
+    a = b; b = d;
+    if (!merged && d < 9 && maxAfter(i) < 9) { merged = true; events.push({ i, k: 'merge', d }); } }
+}
+let start1;
+const at = (c, i) => { i = clamp(i, 0, NS); return [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]]; }, sep = i => len(sub(at(c2, i), at(c1, i)));
+function maxAfter(i) { let m = 0; for (let j = i; j <= Math.min(NS, i + 400); j += 10) m = Math.max(m, sep(j)); return m; }
+
+/* ───────── stars ───────── */
+const frame = (tilt, arg) => { const i = tilt * Math.PI / 180, w = arg * Math.PI / 180, z = [Math.sin(i) * Math.sin(w), -Math.sin(i) * Math.cos(w), Math.cos(i)], x = [Math.cos(w), Math.sin(w), 0]; return { x, y: cross(z, x), z }; };
+let fr = [], P0 = new Float32Array(COUNT * 4), V0 = new Float32Array(COUNT * 4), S0 = new Float32Array(COUNT * 4);
+const vcirc = (r, g) => Math.sqrt(r * len(pull([r, 0, 0], g)));
+function populate() {
+  const rnd = random(7), n1 = Math.round(COUNT * clamp(1 / (1 + S.mass ** .8), .45, .78));
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(6.2832 * rnd());
+  fr = [frame(S.tilt, E.arg), frame(S.tilt2, E.arg2)];
+  for (let i = 0; i < COUNT; i++) {
+    const h = i < n1 ? 0 : 1, g = h ? g2 : g1, f = fr[h], u = rnd(), kind = u < .17 ? 2 : u < .56 ? 0 : u < .985 ? 1 : 3;
+    let p, v, r;
+    if (kind === 2) { // bulge: round, warm, moving every which way
+      const q = Math.sqrt(rnd() * .72); r = .55 * g.s * q / (1 - q); const z = rnd() * 2 - 1, a = rnd() * 6.2832, c = Math.sqrt(1 - z * z); p = [r * c * Math.cos(a), r * c * Math.sin(a), r * z * .72];
+      const s = vcirc(Math.max(r, .2), g) * .56; v = [gauss() * s, gauss() * s, gauss() * s * .8];
+    } else { // disc: exponential, nearly circular orbits
+      const Rd = (kind === 0 ? 2.9 : 3.9) * g.s; do r = -Rd * Math.log((1 - rnd()) * (1 - rnd())); while (r > 5.2 * Rd || r < .15);
+      const a = rnd() * 6.2832, c = Math.cos(a), s = Math.sin(a), vc = vcirc(r, g), sg = vc * (kind === 0 ? .075 : .03), vr = gauss() * sg, vt = vc + gauss() * sg * .7;
+      p = [r * c, r * s, gauss() * (kind === 0 ? .20 : .07) * g.s]; v = [vr * c - vt * s, vr * s + vt * c, gauss() * sg * .3];
+    }
+    const o = start1[h * 2], w = start1[h * 2 + 1], j = i * 4;
+    for (let k = 0; k < 3; k++) { P0[j + k] = o[k] + p[0] * f.x[k] + p[1] * f.y[k] + p[2] * f.z[k]; V0[j + k] = w[k] + v[0] * f.x[k] + v[1] * f.y[k] + v[2] * f.z[k]; }
+    const L = (.45 + .28 * Math.min(14, (1 - rnd()) ** -.62 - 1)) * (kind === 2 ? .75 : kind === 1 ? .8 : kind === 3 ? 2.2 : .8) * 524288 / COUNT;
+    S0[j] = r; S0[j + 1] = kind; S0[j + 2] = L; S0[j + 3] = h;
+  }
+  P0[3] = 1;
+}
+/* your star: one orbit, worked out for the whole run so the camera can sit on it */
+let path, ic = null, homeG = 0;
+function live(i) { // i: a star's index, or null for a Sun-like orbit in our galaxy
+  let p, v;
+  if (i === null) { const f = fr[0], a = E.sun ?? 2.2, r = 8.2, vc = vcirc(r, g1), q = [Math.cos(a), Math.sin(a)]; homeG = 0;
+    p = add(add(start1[0], f.x, r * q[0]), f.y, r * q[1]); v = add(add(start1[1], f.x, -vc * q[1]), f.y, vc * q[0]); }
+  else { p = [...P0.subarray(i * 4, i * 4 + 3)]; v = [...V0.subarray(i * 4, i * 4 + 3)]; homeG = S0[i * 4 + 3]; }
+  ic = i; path = new Float32Array((NS + 1) * 3);
+  const acc = n => add(pull(sub(at(c1, n), p), g1), pull(sub(at(c2, n), p), g2));
+  for (let n = 0; n <= NS; n++) { path.set(p, n * 3); if (n === NS) break; v = add(v, acc(n), DT / 2); p = add(p, v, DT); v = add(v, acc(n + 1), DT / 2); }
+}
+
+/* ───────── GL ───────── */
+const src = id => $(id).textContent.trim();
+function prog(v, f) {
+  const p = gl.createProgram();
+  for (const [t, id] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(t); gl.shaderSource(s, src(id)); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(id + ': ' + gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
+  gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(f + ': ' + gl.getProgramInfoLog(p));
+  const u = {}; let unit = 0; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(p, i), n = a.name.replace('[0]', ''); u[n] = { l: gl.getUniformLocation(p, a.name), t: a.type, u: a.type === gl.SAMPLER_2D ? unit++ : -1 }; }
+  return { p, u };
+}
+function use(P, o) { gl.useProgram(P.p); for (const n in P.u) { const { l, t, u } = P.u[n], v = o[n]; if (v === undefined) continue;
+  if (u >= 0) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, v); gl.uniform1i(l, u); }
+  else if (t === gl.FLOAT) typeof v === 'number' ? gl.uniform1f(l, v) : gl.uniform1fv(l, v); else if (t === gl.INT) gl.uniform1i(l, v);
+  else if (t === gl.FLOAT_VEC2) gl.uniform2fv(l, v); else if (t === gl.FLOAT_VEC3) gl.uniform3fv(l, v); else gl.uniform4fv(l, v); } }
+function tex(w, h, fmt, filt) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, filt], [gl.TEXTURE_MAG_FILTER, filt], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; }
+function fbo(...ts) { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); ts.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.drawBuffers(ts.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); return f; }
+const PR = { step: prog('v-quad', 'f-step'), star: prog('v-star', 'f-star'), far: prog('v-far', 'f-far'), path: prog('v-path', 'f-path'), down: prog('v-quad', 'f-down'), up: prog('v-quad', 'f-up'), show: prog('v-quad', 'f-show') };
+const vao = gl.createVertexArray(), pvao = gl.createVertexArray(), pbuf = gl.createBuffer(), TR = 420, trail = new Float32Array(TR * 4);
+gl.bindVertexArray(pvao); gl.bindBuffer(gl.ARRAY_BUFFER, pbuf); gl.bufferData(gl.ARRAY_BUFFER, trail.byteLength, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(vao);
+const st = [0, 1].map(() => { const p = tex(W, HH, gl.RGBA32F, gl.NEAREST), v = tex(W, HH, gl.RGBA32F, gl.NEAREST); return { p, v, f: fbo(p, v) }; }), tS = tex(W, HH, gl.RGBA32F, gl.NEAREST);
+const up = (t, d) => { gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, HH, gl.RGBA, gl.FLOAT, d); };
+let hdr = null, mips = [], size = [0, 0];
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 1.5), w = Math.max(2, Math.round(canvas.clientWidth * d)), h = Math.max(2, Math.round(canvas.clientHeight * d));
+  if (w === size[0] && h === size[1]) return; size = [w, h]; canvas.width = w; canvas.height = h;
+  for (const m of [hdr, ...mips]) if (m) { gl.deleteTexture(m.t); gl.deleteFramebuffer(m.f); }
+  const mk = (w, h) => { const t = tex(w, h, gl.RGBA16F, gl.LINEAR); return { t, f: fbo(t), w, h }; };
+  hdr = mk(w, h); mips = []; let a = w, b = h; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); mips.push(mk(a, b)); }
+}
+
+/* ───────── time ───────── */
+let held = false, now = 0, goal = null; // whole steps since the start of the run
+const A9 = new Float32Array(27), B9 = new Float32Array(27);
+function advance(n) { // n may be negative
+  const dir = Math.sign(n); n = Math.abs(n);
+  gl.disable(gl.BLEND); gl.viewport(0, 0, W, HH); gl.bindVertexArray(vao);
+  while (n > 0) {
+    const k = Math.min(8, n);
+    for (let i = 0; i <= k; i++) { A9.set(at(c1, now + i * dir), i * 3); B9.set(at(c2, now + i * dir), i * 3); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, st[1].f);
+    use(PR.step, { tP: st[0].p, tV: st[0].v, n: k, h: DT * dir, A: A9, B: B9, mA: [G * g1.halo, g1.ah, G * g1.star, g1.as], mB: [G * g2.halo, g2.ah, G * g2.star, g2.as] });
+    gl.drawArrays(gl.TRIANGLES, 0, 3); st.reverse(); now += k * dir; n -= k;
+  }
+}
+function rewind() { up(st[0].p, P0); up(st[0].v, V0); now = 0; }
+function setup(keepStar) { plan(); populate(); up(tS, S0); rewind(); live(keepStar ? ic : null); goal = null; curveKey = ''; skyF = null; }
+function choose(i) {
+  S.enc = i; E = ENC[i]; Object.assign(S, { mass: E.mass, tilt: E.tilt, tilt2: E.tilt2, vt: E.real ? E.vt : undefined });
+  g1 = galaxy(1); g2 = galaxy(S.mass); S.rp = E.real ? Math.round(perigee(E.vt)) : E.rp;
+  setup(false); Object.assign(cam, { yaw: E.yaw, pitch: E.pitch, zoom: 1, ty: E.yaw, tp: E.pitch, tz: 1 }); auto = null; setPlay(true); syncUI();
+}
+
+/* ───────── viewpoint ───────── */
+const cam = { yaw: 0, pitch: .5, zoom: 1, ty: 0, tp: .5, tz: 1 }, look = { yaw: 0, pitch: .36, f: 1.15 };
+let auto = null, skyF = null, V = {};
+function viewpoint(dt) {
+  const a = at(c1, now), b = at(c2, now), d = len(sub(b, a)), e = 1 - Math.exp(-dt / 110), asp = size[0] / size[1];
+  if (!S.sky) {
+    const far = smooth(70, 260, d), mid = lerp(a, b, g2.m / (g1.m + g2.m) * (E.real ? 1 : E.axial ? .15 : .8)), want = { c: lerp(mid, a, far), r: (27 + (E.axial ? .22 : .62) * Math.min(d, 120) * (1 - far)) * (asp < 1 ? 1.25 / Math.max(asp, .5) : 1) };
+    if (!auto) auto = want; else { auto.c = lerp(auto.c, want.c, e); auto.r += (want.r - auto.r) * e * .6; }
+    for (const [k, t] of [['yaw', 'ty'], ['pitch', 'tp'], ['zoom', 'tz']]) cam[k] += (cam[t] - cam[k]) * e;
+    // up is the axis of the orbit; yaw 0 looks along the line of approach
+    const cp = Math.cos(cam.pitch), F = [Math.cos(cam.yaw) * cp, Math.sin(cam.yaw) * cp, -Math.sin(cam.pitch)], R = nrm(cross(F, [0, 0, 1])), U = cross(R, F), D = auto.r / cam.zoom * 1.9;
+    V = { eye: add(auto.c, F, -D), F, R, U, f: 1.9 };
+  } else {
+    const p = at(path, now), n = fr[homeG].z, to = nrm(sub(homeG ? a : b, p));
+    skyF = skyF ? nrm(lerp(skyF, to, 1 - Math.exp(-dt / 260))) : to;
+    const ref = nrm(add(mul(n, .42), nrm(cross(n, Math.abs(n[0]) < .9 ? [1, 0, 0] : [0, 1, 0])), .9)), s = nrm(cross(skyF, ref)), pr = cross(s, skyF), al = .50;
+    const Z = add(mul(skyF, Math.sin(al)), pr, Math.cos(al)), N = add(mul(skyF, Math.cos(al)), pr, -Math.sin(al)), Ea = cross(N, Z);
+    const cy = Math.cos(look.yaw), sy = Math.sin(look.yaw), cp = Math.cos(look.pitch), sp = Math.sin(look.pitch), hd = add(mul(N, cy), Ea, sy), F = add(mul(hd, cp), Z, sp), R = nrm(cross(F, Z));
+    V = { eye: p, F, R, U: cross(R, F), f: look.f, E: Ea, N, Z };
+  }
+  V.asp = asp;
+}
+function project(p) { const e = sub(p, V.eye), w = dot(e, V.F); return w <= 0 ? null : [(.5 + .5 * dot(e, V.R) * V.f / V.asp / w) * canvas.clientWidth, (.5 - .5 * dot(e, V.U) * V.f / w) * canvas.clientHeight, w]; }
+
+/* ───────── star birth, painted from how hard the galaxies squeeze each other ───────── */
+let glow = null;
+function starbirth() { // depends only on time, so it also runs backwards
+  glow = new Float32Array((NS + 1) * 2); let b = 0, y = 1;
+  for (let i = 0; i <= NS; i++) { const d = sep(i), hit = E.real || !E.axial ? Math.exp(-((d / 26) ** 2)) : Math.exp(-((d / 30) ** 2)) * .8; b += (hit * y - b) * DT / .13; y -= y * b * DT / .75; glow[i * 2] = b; glow[i * 2 + 1] = .10 + .90 * y; }
+}
+
+/* ───────── drawing ───────── */
+let tick0 = 0, nf = 0;
+function draw() {
+  const [w, h] = size, dpr = w / canvas.clientWidth, b = glow[now * 2], y = glow[now * 2 + 1], base = { ...V, H: h, dpr };
+  gl.bindVertexArray(vao); gl.bindFramebuffer(gl.FRAMEBUFFER, hdr.f); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  use(PR.far, { ...base, amp: S.sky ? 1.1 : .55 }); gl.drawArrays(gl.POINTS, 0, S.sky ? 9000 : 5000);
+  const C = [...at(c1, now), ...at(c2, now)];
+  use(PR.star, { ...base, tP: st[0].p, tS, W, C, X: [...fr[0].x, ...fr[1].x], Y: [...fr[0].y, ...fr[1].y], Z: [...fr[0].z, ...fr[1].z], sz: [g1.s, g2.s],
+    gain: S.sky ? .0052 : .0105, soft: S.sky ? 2.2 : .5, t: now * DT, burst: b, young: y, maxPx: (S.sky ? 46 : 9) * dpr, home: S.sky ? homeG : -1 });
+  gl.drawArrays(gl.POINTS, 0, COUNT);
+  if (!S.sky) { // where your star has been
+    const n = Math.min(TR, now + 1), hc = homeG ? c2 : c1; for (let i = 0; i < n; i++) { trail.set(add(sub(at(path, now - i), at(hc, now - i)), at(hc, now)), i * 4); trail[i * 4 + 3] = 1 - i / TR; }
+    gl.bindVertexArray(pvao); gl.bindBuffer(gl.ARRAY_BUFFER, pbuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, trail); use(PR.path, { ...base, amp: .55 }); gl.drawArrays(gl.LINE_STRIP, 0, n); gl.bindVertexArray(vao);
+  }
+  gl.disable(gl.BLEND);
+  let s = hdr; for (const m of mips) { gl.bindFramebuffer(gl.FRAMEBUFFER, m.f); gl.viewport(0, 0, m.w, m.h); use(PR.down, { s: s.t, px: [1 / s.w, 1 / s.h] }); gl.drawArrays(gl.TRIANGLES, 0, 3); s = m; }
+  gl.enable(gl.BLEND); for (let i = mips.length - 1; i > 0; i--) { const a = mips[i], o = mips[i - 1]; gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); gl.viewport(0, 0, o.w, o.h); use(PR.up, { s: a.t, px: [1 / a.w, 1 / a.h], out1: [1 / o.w, 1 / o.h], w: .8 }); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+  use(PR.show, { ...base, hdr: hdr.t, bloom: mips[0].t, px: [1 / w, 1 / h], neg: S.neg ? 1 : 0, sky: S.sky ? 1 : 0, gm: 1, seed: nf % 97 }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const q = S.sky ? null : project(at(path, now)), el = $('you'); el.hidden = !q; if (q) el.style.transform = `translate(${q[0].toFixed(1)}px,${(q[1] - 10).toFixed(1)}px)`;
+}
+
+/* ───────── loop ───────── */
+let last = 0, slow = 16, quota = 1;
+const speeds = [['Slow', 2], ['Normal', 5], ['Fast', 14]];
+function tick(t) { requestAnimationFrame(tick); frameAt(t); }
+function frameAt(t) {
+  const gone = t - last, dt = clamp(gone || 16, 1, 100); last = t; if (gone > 0 && gone < 250) slow += (dt - slow) * .08;
+  if (slow > 25) quota = Math.max(.3, quota * .97); else if (slow < 19) quota = Math.min(1, quota * 1.03);
+  resize();
+  if (goal !== null) { const n = clamp(goal - now, -64, 64); advance(n); if (now === 0) rewind(); // clears the last of the rounding error
+    if (now === goal) goal = null; }
+  else if (S.playing && !held) { // time waits while the timeline is held, then carries on
+    if (now >= NS) setPlay(false);
+    else { const d = sep(now), n = Math.max(1, Math.round(speeds[S.speed][1] * dt / 16.7 * (1 + 3 * smooth(130, 420, d)))); advance(Math.min(n, NS - now, 64)); }
+  }
+  viewpoint(dt); draw(); if (nf++ % 5 === 0) words();
+}
+
+/* ───────── words and timeline ───────── */
+const big = n => n.toLocaleString('en', { maximumSignificantDigits: 2 });
+const ly = kpc => { const n = kpc * LY * 1000; return n >= 1e6 ? (n / 1e6).toFixed(1) + ' million light-years' : big(n) + ' light-years'; };
+const cap = s => s[0].toUpperCase() + s.slice(1);
+function when(i) { const t = i * DT + t0; if (E.real) return t < .02 ? 'Today' : t < 1 ? `In ${big(t * 1000)} million years` : `In ${t.toFixed(1)} billion years`;
+  const f = events[0] ? events[0].i * DT + t0 : 0, d = t - f; return Math.abs(d) < .006 ? 'Closest approach' : `${big(Math.abs(d) * 1000)} million years ${d < 0 ? 'before' : 'after'} the first pass`; }
+let said = '';
+function words() {
+  const d = sep(now), p = at(path, now), merge = events.find(e => e.k === 'merge'), passes = events.filter(e => e.k === 'pass'), done = passes.filter(e => e.i <= now).length, near = passes.find(e => Math.abs(e.i - now) < 45);
+  const closing = sep(Math.min(NS, now + 3)) < d, home = len(sub(p, at(homeG ? c2 : c1, now))), two = cap(E.they);
+  let s;
+  if (merge && now >= merge.i) s = now - merge.i < 300 ? `The two cores become one. ${cap(E.we)} and ${E.they} are now a single galaxy.` : `The leftover stars settle into one large, round galaxy. Most of its gas is used up, so few new stars form.`;
+  else if (near) s = `${two} passes ${ly(near.d)} from the centre of ${E.we}. Tides stretch both discs.`;
+  else if (!done) s = `${two} is ${ly(d)} away and falling in.`;
+  else if (E.axial && done === 1) s = `The intruder punched straight through the disc. A ring of stars spreads outward like a ripple.`;
+  else if (!closing) s = `${two} swings away to ${ly(d)}. Tails of stars trail behind.`;
+  else s = `${two} has turned around and falls back in from ${ly(d)}.`;
+  s = when(now) + '. ' + s;
+  const you = home > 200 ? 'far out between the galaxies' : home > 45 ? `${ly(home)} out, flung into a tail` : `${ly(home)} from the centre`;
+  s += S.sky ? ` You are standing on a planet ${you}.` : done || (merge && now >= merge.i) ? ` Your star is ${you}.` : '';
+  if (s !== said) $('say').textContent = said = s;
+  if (goal === null && !held) $('scrub').value = now / NS * 1000; curve();
+}
+const cc = $('curve'), cx = cc.getContext('2d'); let curveKey = '';
+function curve() { // distance between the two centres over the whole run
+  const d = Math.min(2, devicePixelRatio || 1), w = cc.clientWidth, h = cc.clientHeight, key = [w, h, S.enc, S.rp, S.mass].join(); if (key === curveKey || !w) return; curveKey = key;
+  cc.width = w * d; cc.height = h * d; cx.setTransform(d, 0, 0, d, 0, 0); cx.clearRect(0, 0, w, h); cx.fillStyle = '#c9d1d0'; cx.fillRect(0, 0, w, h);
+  const y = v => h - 2 - Math.sqrt(v / sepMax) * (h - 8), n = 400; cx.beginPath(); cx.moveTo(0, h); for (let i = 0; i <= n; i++) cx.lineTo(i / n * w, y(sep(Math.round(i / n * NS)))); cx.lineTo(w, h); cx.fillStyle = '#8f9c9e'; cx.fill();
+  cx.font = `600 13px ${getComputedStyle(document.body).fontFamily}`; cx.textBaseline = 'top'; const ends = [-99, -99]; let k = 0;
+  for (const e of events) { const x = e.i / NS * w; k += e.k === 'pass'; const s = e.k === 'merge' ? 'Merged' : ['First pass', 'Second', 'Third', 'Fourth', 'Fifth'][k - 1], tw = cx.measureText(s).width;
+    cx.fillStyle = '#15191c'; cx.fillRect(x - .75, 0, 1.5, h);
+    const lx = x + 6 + tw > w ? x - 6 - tw : x + 6; const row = lx > ends[0] + 8 ? 0 : lx > ends[1] + 8 ? 1 : -1; if (row >= 0) { cx.fillText(s, lx, 7 + row * 18); ends[row] = lx + tw; } }
+  cx.fillStyle = '#15191c'; if ((events[0]?.i ?? NS) / NS * w > 190) cx.fillText('Distance apart', 8, h - 19);
+}
+
+/* ───────── input ───────── */
+const pts = new Map(); let moved = 0, pinch = 0;
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) moved = 0; pinch = 0; });
+canvas.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const x = e.clientX - p[0], y = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(x) + Math.abs(y);
+  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(d / pinch); pinch = d; return; } turn(x, y); });
+const lift = e => { const one = pts.size === 1; pts.delete(e.pointerId); if (one && moved < 6 && e.type === 'pointerup' && !S.sky) settle(e.clientX, e.clientY); };
+canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0012)); }, { passive: false });
+function turn(x, y) { if (S.sky) { const k = 1.6 / look.f / canvas.clientHeight * 1.2; look.yaw -= x * k; look.pitch = clamp(look.pitch + y * k, -.05, 1.5); } else { cam.ty -= x * .006; cam.tp = clamp(cam.tp + y * .006, -1.5, 1.5); } }
+function zoom(f) { if (S.sky) look.f = clamp(look.f * f, .7, 5); else cam.tz = clamp(cam.tz * f, .15, 8); }
+const buf = new Float32Array(COUNT * 4);
+function settle(px, py) { // move to the star nearest the click
+  const r = canvas.getBoundingClientRect(), x = px - r.left, y = py - r.top; gl.bindFramebuffer(gl.FRAMEBUFFER, st[0].f); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, W, HH, gl.RGBA, gl.FLOAT, buf);
+  let best = 18 * 18, bi = -1, cw = canvas.clientWidth, ch = canvas.clientHeight, { eye: o, F, R, U, f, asp } = V;
+  for (let i = 0; i < COUNT; i++) { const a = buf[i * 4] - o[0], b = buf[i * 4 + 1] - o[1], c = buf[i * 4 + 2] - o[2], w = a * F[0] + b * F[1] + c * F[2]; if (w <= 0) continue;
+    const dx = (.5 + .5 * (a * R[0] + b * R[1] + c * R[2]) * f / asp / w) * cw - x; if (dx > 18 || dx < -18) continue; const dy = (.5 - .5 * (a * U[0] + b * U[1] + c * U[2]) * f / w) * ch - y, q = dx * dx + dy * dy; if (q < best) { best = q; bi = i; } }
+  if (bi >= 0) { live(bi); skyF = null; said = ''; }
+}
+addEventListener('keydown', e => { if ($('info').open || e.ctrlKey || e.metaKey || e.altKey) return; const range = e.target.type === 'range';
+  if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } else if (e.key === 'n' || e.key === 'N') setSky(!S.sky);
+  else if (e.key.startsWith('Arrow') && !range) { e.preventDefault(); turn({ ArrowLeft: 40, ArrowRight: -40 }[e.key] || 0, { ArrowUp: 30, ArrowDown: -30 }[e.key] || 0); } else if (e.key === '+' || e.key === '=') zoom(1.15); else if (e.key === '-') zoom(1 / 1.15); });
+
+/* ───────── controls ───────── */
+const press = (box, i) => [...box.children].forEach((b, j) => b.setAttribute('aria-pressed', i === j));
+$('enc').innerHTML = ENC.map(e => `<button type="button">${e.name}</button>`).join(''); [...$('enc').children].forEach((b, i) => b.onclick = () => choose(i));
+$('view').innerHTML = ['From outside', 'Night sky'].map(s => `<button type="button">${s}</button>`).join(''); [...$('view').children].forEach((b, i) => b.onclick = () => setSky(!!i));
+$('speed').innerHTML = speeds.map(s => `<button type="button">${s[0]}</button>`).join(''); [...$('speed').children].forEach((b, i) => b.onclick = () => { S.speed = i; press($('speed'), i); });
+function setSky(v) { S.sky = v; skyF = null; Object.assign(look, { yaw: 0, pitch: .40, f: 1.15 }); press($('view'), v ? 1 : 0); said = ''; }
+const spin = v => v <= 35 ? 'with the pass' : v < 75 ? 'leaning with' : v <= 105 ? 'edge-on' : v < 145 ? 'leaning against' : 'against the pass';
+const names = { rp: v => big(v * LY * 1000) + ' ly', mass: v => +v.toFixed(2) + '× ours', tilt: v => E.axial ? (v <= 35 || v >= 145 ? 'hit face-on' : v < 75 || v > 105 ? 'hit at a slant' : 'hit edge-on') : spin(v), tilt2: v => E.axial ? v + '°' : spin(v) };
+function syncUI() { for (const n in names) { $(n).value = S[n]; $('o-' + n).textContent = names[n](S[n]); } press($('enc'), S.enc); }
+let timer; for (const n in names) $(n).oninput = e => { S[n] = +e.target.value; if (E.real && (n === 'rp' || n === 'mass')) S.vt = null; $('o-' + n).textContent = names[n](S[n]); clearTimeout(timer); timer = setTimeout(() => { const f = now / NS; setup(true); starbirth(); goal = Math.round(f * NS); }, 160); }; // rebuild, then catch up to the same moment
+function setPlay(p) { S.playing = p; $('play').textContent = p ? 'Pause' : now >= NS ? 'Replay' : 'Play'; }
+$('play').onclick = () => { if (now >= NS && !S.playing) { goal = 0; setPlay(true); } else setPlay(!S.playing); };
+$('scrub').onpointerdown = () => { held = true; }; for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, () => { held = false; });
+$('scrub').oninput = e => { goal = Math.round(e.target.value / 1000 * NS); };
+$('neg').onclick = () => { S.neg = !S.neg; $('neg').setAttribute('aria-pressed', S.neg); $('stage').classList.toggle('neg', S.neg); };
+$('about').onclick = () => $('info').showModal(); $('closeinfo').onclick = () => $('info').close(); $('info').addEventListener('click', e => { if (e.target === $('info')) $('info').close(); });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics chip reset. Reload the page to start again.'); });
+document.fonts?.ready.then(() => curveKey = '');
+
+{ const c = choose; choose = i => { c(i); starbirth(); }; }
+press($('speed'), 1); setSky(false); choose(0); requestAnimationFrame(tick);
+window.galaxies = { // handy from the console
+  core: h => at(h ? c2 : c1, now), get S0() { return S0; }, S, ENC, frameAt, advance, choose, setSky, cam, look, sep, gl, get now() { return now; }, get NS() { return NS; }, get events() { return events; }, get P0() { return P0; }, get path() { return path; }, set goal(v) { goal = v; }, get V() { return V; },
+  read() { gl.bindFramebuffer(gl.FRAMEBUFFER, st[0].f); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, W, HH, gl.RGBA, gl.FLOAT, buf); return buf; }, COUNT };
+}
+}
+</script>
+</body>
+</html>
